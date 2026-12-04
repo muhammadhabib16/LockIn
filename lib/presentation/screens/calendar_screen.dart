@@ -1,0 +1,862 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lockinapp/core/theme/app_theme.dart';
+import 'package:lockinapp/data/models/calendar_event_model.dart';
+import 'package:lockinapp/data/models/schedule_model.dart';
+import 'package:lockinapp/presentation/providers/blocker_provider.dart';
+import 'package:lockinapp/presentation/providers/calendar_provider.dart';
+import 'package:lockinapp/presentation/providers/theme_provider.dart';
+
+class _TimelineEntry {
+  const _TimelineEntry({
+    required this.sortMinutes,
+    required this.timeLabel,
+    this.event,
+    this.schedule,
+  });
+
+  final int sortMinutes;
+  final String timeLabel;
+  final CalendarEventModel? event;
+  final FocusScheduleModel? schedule;
+}
+
+class CalendarScreen extends ConsumerStatefulWidget {
+  const CalendarScreen({super.key});
+
+  @override
+  ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
+}
+
+class _CalendarScreenState extends ConsumerState<CalendarScreen> {
+  static const List<String> _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  static const List<String> _dayShort = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  late DateTime _selectedDate;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _selectedDate = DateTime(now.year, now.month, now.day);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final themeState = ref.watch(themeProvider);
+    final p = context.rhythm(style: themeState.style, accent: themeState.accent);
+
+    final calendarAsync = ref.watch(calendarProvider);
+    final blockerCfg = ref.watch(blockerControllerProvider).value;
+    final notifier = ref.read(calendarProvider.notifier);
+
+    final monday =
+        _selectedDate.subtract(Duration(days: _selectedDate.weekday - 1));
+    final weekDays =
+        List.generate(7, (idx) => monday.add(Duration(days: idx)));
+    final monthTitle =
+        '${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}';
+
+    return Scaffold(
+      backgroundColor: p.canvas,
+      body: SafeArea(
+        child: calendarAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, _) => Center(child: Text('Calendar error: $err')),
+          data: (calState) {
+            final entries = _buildTimelineEntries(
+              selectedDate: _selectedDate,
+              events: calState.eventsForDate(_selectedDate),
+              schedules: blockerCfg?.schedules ?? const [],
+            );
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+              children: [
+                // Top Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: p.surfaceContainer,
+                              shape: BoxShape.circle,
+                              border: p.cardBorder,
+                              boxShadow: p.cardShadow,
+                            ),
+                            child: Icon(
+                              Icons.arrow_back_rounded,
+                              size: 20,
+                              color: p.onCanvas,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              monthTitle,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: p.onCanvas,
+                                letterSpacing: -0.25,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: calState.hasPermission
+                                    ? p.mintTint
+                                    : p.peachTint,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                calState.hasPermission
+                                    ? 'Google Synced'
+                                    : 'Permission Required',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: calState.hasPermission
+                                      ? p.onMintTint
+                                      : p.onPeachTint,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () {
+                        if (!calState.hasPermission) {
+                          notifier.requestPermission();
+                          return;
+                        }
+                        if (calState.writableCalendars.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'No writable Google Calendar account found on device.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        _showAddEventSheet(
+                          context,
+                          p,
+                          calState.writableCalendars,
+                        );
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: RhythmPalette.periwinkle,
+                          shape: BoxShape.circle,
+                          border: p.isAnime
+                              ? Border.all(color: p.inkOutline, width: 2)
+                              : null,
+                        ),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 22,
+                          color: RhythmPalette.onPeriwinkle,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                // Weekly Date Strip
+                RhythmCard(
+                  palette: p,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(7, (idx) {
+                      final d = weekDays[idx];
+                      final isSelected = d.year == _selectedDate.year &&
+                          d.month == _selectedDate.month &&
+                          d.day == _selectedDate.day;
+
+                      return Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => setState(() => _selectedDate = d),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? RhythmPalette.periwinkle
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                              border: isSelected && p.isAnime
+                                  ? Border.all(color: p.inkOutline, width: 1.5)
+                                  : null,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  _dayShort[idx],
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: isSelected
+                                        ? RhythmPalette.onPeriwinkle
+                                        : p.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${d.day}',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? RhythmPalette.onPeriwinkle
+                                        : p.onCanvas,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                if (!calState.hasPermission)
+                  RhythmCard(
+                    palette: p,
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.calendar_month_rounded,
+                          size: 40,
+                          color: p.accent,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Connect Google Calendar',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: p.onCanvas,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Allow calendar access to sync your daily events alongside your Focus Blocker schedules.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: p.textMuted),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: notifier.requestPermission,
+                          child: const Text('Allow Calendar Access'),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (entries.isEmpty)
+                  RhythmCard(
+                    palette: p,
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(
+                        'No calendar events or focus schedules on this day.',
+                        style: TextStyle(fontSize: 13, color: p.textMuted),
+                      ),
+                    ),
+                  )
+                else
+                  // Airy Hourly Vertical Timeline
+                  Column(
+                    children: entries.map((entry) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 52,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Text(
+                                  entry.timeLabel,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.textMuted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: entry.schedule != null
+                                  ? _FocusScheduleTimelineBlock(
+                                      schedule: entry.schedule!,
+                                      palette: p,
+                                    )
+                                  : _CalendarEventTimelineBlock(
+                                      event: entry.event!,
+                                      palette: p,
+                                    ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  List<_TimelineEntry> _buildTimelineEntries({
+    required DateTime selectedDate,
+    required List<CalendarEventModel> events,
+    required List<FocusScheduleModel> schedules,
+  }) {
+    final result = <_TimelineEntry>[];
+    final isoDay = selectedDate.weekday;
+
+    for (final s in schedules) {
+      if (!s.enabled || !s.days.contains(isoDay)) continue;
+      final label =
+          '${s.startHour.toString().padLeft(2, '0')}:${s.startMinute.toString().padLeft(2, '0')}';
+      result.add(
+        _TimelineEntry(
+          sortMinutes: s.startHour * 60 + s.startMinute,
+          timeLabel: label,
+          schedule: s,
+        ),
+      );
+    }
+
+    for (final e in events) {
+      final label = e.allDay
+          ? 'All day'
+          : '${e.start.hour.toString().padLeft(2, '0')}:${e.start.minute.toString().padLeft(2, '0')}';
+      result.add(
+        _TimelineEntry(
+          sortMinutes: e.allDay ? 0 : (e.start.hour * 60 + e.start.minute),
+          timeLabel: label,
+          event: e,
+        ),
+      );
+    }
+
+    result.sort((a, b) => a.sortMinutes.compareTo(b.sortMinutes));
+    return result;
+  }
+
+  Future<void> _showAddEventSheet(
+    BuildContext context,
+    RhythmPalette p,
+    List<DeviceCalendarModel> calendars,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => _AddEventSheet(
+        palette: p,
+        calendars: calendars,
+        initialDate: _selectedDate,
+        onSave: ({
+          required String calendarId,
+          required String title,
+          required String description,
+          required DateTime start,
+          required DateTime end,
+        }) =>
+            ref.read(calendarProvider.notifier).createEvent(
+                  calendarId: calendarId,
+                  title: title,
+                  description: description,
+                  start: start,
+                  end: end,
+                ),
+      ),
+    );
+  }
+}
+
+class _AddEventSheet extends StatefulWidget {
+  const _AddEventSheet({
+    required this.palette,
+    required this.calendars,
+    required this.initialDate,
+    required this.onSave,
+  });
+
+  final RhythmPalette palette;
+  final List<DeviceCalendarModel> calendars;
+  final DateTime initialDate;
+  final Future<void> Function({
+    required String calendarId,
+    required String title,
+    required String description,
+    required DateTime start,
+    required DateTime end,
+  }) onSave;
+
+  @override
+  State<_AddEventSheet> createState() => _AddEventSheetState();
+}
+
+class _AddEventSheetState extends State<_AddEventSheet> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _descController;
+  late String _selectedCalendarId;
+  late DateTime _eventDate;
+  late TimeOfDay _startTime;
+  late TimeOfDay _endTime;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController();
+    _descController = TextEditingController();
+    _selectedCalendarId = widget.calendars.first.id;
+    _eventDate = widget.initialDate;
+    final now = TimeOfDay.now();
+    _startTime = now;
+    _endTime = TimeOfDay(hour: (now.hour + 1) % 24, minute: now.minute);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.borderSubtle,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'New Calendar Event',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: p.onCanvas,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedCalendarId,
+              isExpanded: true,
+              items: widget.calendars
+                  .map(
+                    (cal) => DropdownMenuItem<String>(
+                      value: cal.id,
+                      child: Text(
+                        cal.accountName.isNotEmpty
+                            ? '${cal.name} (${cal.accountName})'
+                            : cal.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _selectedCalendarId = val);
+                }
+              },
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _titleController,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                hintText: 'Event title (e.g. Design System Review)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _descController,
+              decoration: const InputDecoration(
+                hintText: 'Notes (optional)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _eventDate,
+                        firstDate:
+                            DateTime.now().subtract(const Duration(days: 30)),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (picked != null) {
+                        setState(() => _eventDate = picked);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surfaceInset,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        '${_eventDate.day}/${_eventDate.month}/${_eventDate.year}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: p.onCanvas,
+                          fontFeatures: const [
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () async {
+                      final s = await showTimePicker(
+                        context: context,
+                        initialTime: _startTime,
+                      );
+                      if (s == null || !context.mounted) return;
+                      final e = await showTimePicker(
+                        context: context,
+                        initialTime: _endTime,
+                      );
+                      setState(() {
+                        _startTime = s;
+                        if (e != null) _endTime = e;
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surfaceInset,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        '${_startTime.format(context)} - ${_endTime.format(context)}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: p.onCanvas,
+                          fontFeatures: const [
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: RhythmPalette.periwinkle,
+                  foregroundColor: RhythmPalette.onPeriwinkle,
+                ),
+                onPressed: _isSaving
+                    ? null
+                    : () async {
+                        final title = _titleController.text.trim();
+                        if (title.isEmpty) return;
+
+                        setState(() => _isSaving = true);
+                        FocusScope.of(context).unfocus();
+
+                        final start = DateTime(
+                          _eventDate.year,
+                          _eventDate.month,
+                          _eventDate.day,
+                          _startTime.hour,
+                          _startTime.minute,
+                        );
+                        var end = DateTime(
+                          _eventDate.year,
+                          _eventDate.month,
+                          _eventDate.day,
+                          _endTime.hour,
+                          _endTime.minute,
+                        );
+                        if (!end.isAfter(start)) {
+                          end = start.add(const Duration(hours: 1));
+                        }
+
+                        await widget.onSave(
+                          calendarId: _selectedCalendarId,
+                          title: title,
+                          description: _descController.text.trim(),
+                          start: start,
+                          end: end,
+                        );
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                child: const Text('Save Event'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FocusScheduleTimelineBlock extends StatelessWidget {
+  const _FocusScheduleTimelineBlock({
+    required this.schedule,
+    required this.palette,
+  });
+
+  final FocusScheduleModel schedule;
+  final RhythmPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedScheduleBorderPainter(
+        color: RhythmPalette.mint,
+        radius: 20,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.mintTint,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    schedule.name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.onMintTint,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    schedule.formattedRange,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: palette.onMintTint,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.lock_rounded,
+              size: 18,
+              color: palette.onMintTint,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarEventTimelineBlock extends StatelessWidget {
+  const _CalendarEventTimelineBlock({
+    required this.event,
+    required this.palette,
+  });
+
+  final CalendarEventModel event;
+  final RhythmPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.skyTint,
+        borderRadius: BorderRadius.circular(20),
+        border: palette.isAnime
+            ? Border.all(color: palette.inkOutline, width: 1.5)
+            : null,
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Container(
+              width: 5,
+              decoration: BoxDecoration(
+                color: RhythmPalette.sky,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.onSkyTint,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${event.formattedTimeRange} • Google Calendar',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.onSkyTint,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedScheduleBorderPainter extends CustomPainter {
+  _DashedScheduleBorderPainter({
+    required this.color,
+    required this.radius,
+  });
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    for (final metric in path.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final next = (dist + 6).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(dist, next), paint);
+        dist += 10;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedScheduleBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
+}

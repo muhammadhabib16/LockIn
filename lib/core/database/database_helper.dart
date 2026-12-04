@@ -1,0 +1,84 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+class DatabaseHelper {
+  DatabaseHelper._();
+
+  static final DatabaseHelper instance = DatabaseHelper._();
+
+  static const String _dbName = 'lockin_productivity.db';
+  static const int _dbVersion = 1;
+
+  Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDatabase();
+    return _database!;
+  }
+
+  Future<Database> _initDatabase() async {
+    final dbDir = await getDatabasesPath();
+    final dbPath = p.join(dbDir, _dbName);
+
+    return openDatabase(
+      dbPath,
+      version: _dbVersion,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            color_hex TEXT
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT,
+            is_completed INTEGER DEFAULT 0,
+            is_pinned_to_popup INTEGER DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE focus_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            duration_minutes INTEGER NOT NULL,
+            label TEXT,
+            completed_at INTEGER NOT NULL
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE daily_stats (
+            date_key TEXT PRIMARY KEY,
+            total_focus_minutes INTEGER DEFAULT 0,
+            completed_pomodoros INTEGER DEFAULT 0,
+            completed_tasks INTEGER DEFAULT 0,
+            is_streak_met INTEGER DEFAULT 0
+          )
+        ''');
+
+        // Seed kategori bawaan
+        final defaultCategories = [
+          {'name': 'Tugas', 'color_hex': '#6C8CFF'},
+          {'name': 'Belanja', 'color_hex': '#34D399'},
+          {'name': 'Ide Proyek', 'color_hex': '#FBBF24'},
+          {'name': 'Penting', 'color_hex': '#F87171'},
+        ];
+        for (final cat in defaultCategories) {
+          await db.insert('categories', cat);
+        }
+      },
+    );
+  }
+}

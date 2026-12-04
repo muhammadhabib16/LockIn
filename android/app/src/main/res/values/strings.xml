@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">LockIn App Blocker</string>
+    <string name="accessibility_service_description">Mendeteksi aplikasi target yang sedang dibuka secara real-time untuk membatasi pemakaian media sosial, menjalankan cooldown, dan mengunci aplikasi saat sesi fokus Pomodoro aktif.</string>
+</resources>

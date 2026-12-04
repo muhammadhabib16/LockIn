@@ -1,0 +1,301 @@
+package com.example.lockinapp
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.TextUtils
+import androidx.core.app.ActivityCompat
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+
+class MainActivity : FlutterActivity() {
+
+    companion object {
+        private const val CHANNEL_NAME = "com.bos.productivity/blocker"
+        private const val CALENDAR_CHANNEL_NAME = "com.bos.productivity/calendar"
+        private const val REQ_CALENDAR_PERMISSIONS = 4201
+    }
+
+    private val backgroundExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var calendarHelper: CalendarHelper
+    private var pendingCalendarPermissionResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        calendarHelper = CalendarHelper(this)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CHANNEL_NAME
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasOverlayPermission" -> {
+                    result.success(hasOverlayPermission())
+                }
+                "requestOverlayPermission" -> {
+                    requestOverlayPermission()
+                    result.success(true)
+                }
+                "hasAccessibilityPermission" -> {
+                    result.success(hasAccessibilityPermission())
+                }
+                "openAccessibilitySettings" -> {
+                    openAccessibilitySettings()
+                    result.success(true)
+                }
+                "hasExactAlarmPermission" -> {
+                    result.success(hasExactAlarmPermission())
+                }
+                "requestExactAlarmPermission" -> {
+                    requestExactAlarmPermission()
+                    result.success(true)
+                }
+                "isBatteryOptimizationIgnored" -> {
+                    result.success(isBatteryOptimizationIgnored())
+                }
+                "requestIgnoreBatteryOptimization" -> {
+                    requestIgnoreBatteryOptimization()
+                    result.success(true)
+                }
+                "getInstalledApps" -> {
+                    loadInstalledAppsAsync(result)
+                }
+                else -> {
+                    result.notImplemented()
+                }
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CALENDAR_CHANNEL_NAME
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasCalendarPermission" -> {
+                    result.success(calendarHelper.hasPermissions())
+                }
+                "requestCalendarPermission" -> {
+                    if (calendarHelper.hasPermissions()) {
+                        result.success(true)
+                    } else {
+                        pendingCalendarPermissionResult = result
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(
+                                Manifest.permission.READ_CALENDAR,
+                                Manifest.permission.WRITE_CALENDAR
+                            ),
+                            REQ_CALENDAR_PERMISSIONS
+                        )
+                    }
+                }
+                "getCalendars" -> {
+                    backgroundExecutor.execute {
+                        try {
+                            val calendars = calendarHelper.getCalendars()
+                            mainHandler.post { result.success(calendars) }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                result.error("CALENDAR_LIST_ERROR", e.message, null)
+                            }
+                        }
+                    }
+                }
+                "getEvents" -> {
+                    val startMs = (call.argument<Number>("startMs"))?.toLong() ?: 0L
+                    val endMs = (call.argument<Number>("endMs"))?.toLong() ?: 0L
+                    backgroundExecutor.execute {
+                        try {
+                            val events = calendarHelper.getEvents(startMs, endMs)
+                            mainHandler.post { result.success(events) }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                result.error("CALENDAR_EVENTS_ERROR", e.message, null)
+                            }
+                        }
+                    }
+                }
+                "createEvent" -> {
+                    val calendarId = call.argument<String>("calendarId")?.toLongOrNull()
+                    val title = call.argument<String>("title") ?: ""
+                    val description = call.argument<String>("description") ?: ""
+                    val startMs = (call.argument<Number>("startMs"))?.toLong() ?: 0L
+                    val endMs = (call.argument<Number>("endMs"))?.toLong() ?: 0L
+                    val allDay = call.argument<Boolean>("allDay") ?: false
+
+                    if (calendarId == null || title.isBlank()) {
+                        result.error("INVALID_ARGS", "calendarId dan title wajib diisi", null)
+                        return@setMethodCallHandler
+                    }
+                    backgroundExecutor.execute {
+                        try {
+                            val eventId = calendarHelper.createEvent(
+                                calendarId = calendarId,
+                                title = title,
+                                description = description,
+                                startMs = startMs,
+                                endMs = endMs,
+                                allDay = allDay
+                            )
+                            mainHandler.post { result.success(eventId) }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                result.error("CALENDAR_CREATE_ERROR", e.message, null)
+                            }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_CALENDAR_PERMISSIONS) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            pendingCalendarPermissionResult?.success(granted)
+            pendingCalendarPermissionResult = null
+        }
+    }
+
+    override fun onDestroy() {
+        backgroundExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun hasOverlayPermission(): Boolean {
+        return Settings.canDrawOverlays(this)
+    }
+
+    private fun requestOverlayPermission() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
+    private fun hasAccessibilityPermission(): Boolean {
+        val expectedComponent = ComponentName(this, AppBlockerService::class.java)
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(enabledServices)
+        while (splitter.hasNext()) {
+            val componentNameString = splitter.next()
+            val enabledComponent = ComponentName.unflattenFromString(componentNameString)
+            if (enabledComponent != null && enabledComponent == expectedComponent) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun openAccessibilitySettings() {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
+    private fun hasExactAlarmPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+    }
+
+    private fun requestExactAlarmPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:$packageName")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        }
+    }
+
+    private fun isBatteryOptimizationIgnored(): Boolean {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return powerManager.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimization() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(fallbackIntent)
+        }
+    }
+
+    private fun loadInstalledAppsAsync(result: MethodChannel.Result) {
+        backgroundExecutor.execute {
+            try {
+                val pm = packageManager
+                val launcherIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                }
+                val resolveInfos = pm.queryIntentActivities(launcherIntent, 0)
+                val seenPackages = mutableSetOf<String>()
+                val apps = mutableListOf<Map<String, String>>()
+
+                for (info in resolveInfos) {
+                    val pkg = info.activityInfo.packageName
+                    if (pkg == packageName || !seenPackages.add(pkg)) continue
+                    val label = info.loadLabel(pm).toString()
+                    apps.add(
+                        mapOf(
+                            "name" to label,
+                            "packageName" to pkg
+                        )
+                    )
+                }
+
+                apps.sortBy { it["name"]?.lowercase() }
+                mainHandler.post { result.success(apps) }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    result.error("INSTALLED_APPS_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+}

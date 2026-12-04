@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/overlayRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#CC0F172A"
+    android:clickable="true"
+    android:focusable="true"
+    android:paddingLeft="18dp"
+    android:paddingTop="24dp"
+    android:paddingRight="18dp"
+    android:paddingBottom="24dp">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:fillViewport="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp">
+
+            <!-- Peeking Chibi Mascot (Hanya tampil saat Anime/Cartoon Mode aktif) -->
+            <FrameLayout
+                android:id="@+id/mascotBadgeFrame"
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:layout_marginBottom="-28dp"
+                android:elevation="8dp"
+                android:padding="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/ivChibiMascot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Chibi companion mascot"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/chibi_mascot" />
+            </FrameLayout>
+
+            <!-- Centered Floating Friendly Overlay Card (Balanced proportions) -->
+            <LinearLayout
+                android:id="@+id/overlayCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/overlay_card_bg"
+                android:elevation="4dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingLeft="20dp"
+                android:paddingTop="20dp"
+                android:paddingRight="20dp"
+                android:paddingBottom="20dp">
+
+                <!-- Media Area (Top of Card — height dynamically adapts to Image/GIF/Video ratio) -->
+                <FrameLayout
+                    android:id="@+id/mediaContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="#F1F4F9"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/ivOverlayMedia"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="Custom reminder media"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+
+                    <androidx.media3.ui.PlayerView
+                        android:id="@+id/pvOverlayVideo"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone"
+                        app:resize_mode="fit"
+                        app:surface_type="texture_view"
+                        app:use_controller="false" />
+
+                    <TextView
+                        android:id="@+id/btnToggleMute"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="10dp"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <!-- Reminder Content / Speech Bubble in Anime Mode -->
+                <LinearLayout
+                    android:id="@+id/reminderBubbleContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvOverlayTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Take a Breather! 🌿"
+                        android:textColor="#1F2430"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvOverlayMessage"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="3dp"
+                        android:text="Time's up for scrolling. Let's get back to your rhythm."
+                        android:textColor="#5B6270"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <!-- Cooldown / Focus Pill Badge -->
+                <TextView
+                    android:id="@+id/tvOverlayBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/overlay_badge_bg"
+                    android:paddingLeft="18dp"
+                    android:paddingTop="8dp"
+                    android:paddingRight="18dp"
+                    android:paddingBottom="8dp"
+                    android:text="🔒 Unlocked in 30m"
+                    android:textColor="#9A3412"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <!-- Pinned Priority Tasks Box -->
+                <LinearLayout
+                    android:id="@+id/pinnedTasksContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="#F1F4F9"
+                    android:orientation="vertical"
+                    android:padding="14dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvPinnedHeader"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Pinned Priority Tasks"
+                        android:textColor="#5B6270"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvPinnedTasks"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="5dp"
+                        android:textColor="#1F2430"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <!-- Primary CTA Button (Full-width Mint Pill) -->
+                <Button
+                    android:id="@+id/btnGoHome"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/overlay_button_bg"
+                    android:stateListAnimator="@null"
+                    android:text="Kembali ke Home"
+                    android:textAllCaps="false"
+                    android:textColor="#022C22"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- Secondary Shortcut Button (Open LockIn App) -->
+                <Button
+                    android:id="@+id/btnOpenLockIn"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:stateListAnimator="@null"
+                    android:text="Buka LockIn"
+                    android:textAllCaps="false"
+                    android:textColor="#3730A3"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
