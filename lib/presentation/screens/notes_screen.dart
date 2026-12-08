@@ -325,28 +325,47 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                                 ),
                                               ),
                                             ],
-                                            if (category != null) ...[
+                                            if (category != null ||
+                                                note.formattedDue != null) ...[
                                               const SizedBox(height: 6),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 10,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: catBg,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          999),
-                                                ),
-                                                child: Text(
-                                                  category.name,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: catFg,
-                                                  ),
-                                                ),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  if (category != null)
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 2,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: catBg,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(999),
+                                                      ),
+                                                      child: Text(
+                                                        category.name,
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: catFg,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  if (note.formattedDue != null)
+                                                    _DeadlineBadge(
+                                                      label: note.formattedDue!,
+                                                      isOverdue: note.isOverdue,
+                                                      isDueToday:
+                                                          note.isDueToday,
+                                                      isCompleted:
+                                                          note.isCompleted,
+                                                      palette: p,
+                                                    ),
+                                                ],
                                               ),
                                             ],
                                           ],
@@ -484,6 +503,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           required String title,
           required String content,
           required bool isPinnedToPopup,
+          int? dueAt,
         }) async {
           final notifier = ref.read(notesProvider.notifier);
           if (editingNote == null) {
@@ -492,6 +512,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               title: title,
               content: content,
               isPinnedToPopup: isPinnedToPopup,
+              dueAt: dueAt,
             );
           } else {
             await notifier.updateNote(
@@ -500,6 +521,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               title: title,
               content: content,
               isPinnedToPopup: isPinnedToPopup,
+              dueAt: dueAt,
             );
           }
         },
@@ -631,6 +653,7 @@ class _NoteEditorSheet extends StatefulWidget {
     required String title,
     required String content,
     required bool isPinnedToPopup,
+    int? dueAt,
   }) onSave;
   final Future<void> Function()? onDelete;
 
@@ -643,6 +666,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
   late final TextEditingController _contentController;
   late int _selectedCategoryId;
   late bool _isPinned;
+  DateTime? _selectedDeadline;
   bool _isSaving = false;
 
   @override
@@ -657,6 +681,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
     _selectedCategoryId =
         hasInitial ? widget.initialCategoryId : widget.categories.first.id;
     _isPinned = widget.editingNote?.isPinnedToPopup ?? false;
+    _selectedDeadline = widget.editingNote?.dueDateTime;
   }
 
   @override
@@ -671,8 +696,10 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
     final p = widget.palette;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 24),
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,6 +819,78 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               );
             }).toList(),
           ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Deadline (Optional)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: p.textMuted,
+                ),
+              ),
+              if (_selectedDeadline != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => setState(() => _selectedDeadline = null),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text(
+                      'Clear',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: RhythmPalette.coral,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _DeadlineQuickChip(
+                label: 'Today 23:59',
+                icon: Icons.today_rounded,
+                palette: p,
+                onTap: () {
+                  final now = DateTime.now();
+                  setState(
+                    () => _selectedDeadline =
+                        DateTime(now.year, now.month, now.day, 23, 59),
+                  );
+                },
+              ),
+              _DeadlineQuickChip(
+                label: 'Tomorrow',
+                icon: Icons.wb_sunny_outlined,
+                palette: p,
+                onTap: () {
+                  final tmr = DateTime.now().add(const Duration(days: 1));
+                  setState(
+                    () => _selectedDeadline =
+                        DateTime(tmr.year, tmr.month, tmr.day, 23, 59),
+                  );
+                },
+              ),
+              _DeadlineQuickChip(
+                label: _selectedDeadline != null
+                    ? (NoteModel.formatDeadline(_selectedDeadline) ??
+                        'Pick Date & Time')
+                    : 'Pick Date & Time',
+                icon: Icons.event_rounded,
+                highlighted: _selectedDeadline != null,
+                palette: p,
+                onTap: _pickCustomDeadline,
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -815,6 +914,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                         title: title,
                         content: _contentController.text,
                         isPinnedToPopup: _isPinned,
+                        dueAt: _selectedDeadline?.millisecondsSinceEpoch,
                       );
                       if (context.mounted) {
                         Navigator.of(context).pop();
@@ -826,6 +926,159 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
             ),
           ),
         ],
+      ),
+      ),
+    );
+  }
+
+  Future<void> _pickCustomDeadline() async {
+    final now = DateTime.now();
+    final initial = _selectedDeadline ?? now;
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now.subtract(const Duration(days: 365)))
+          ? now
+          : initial,
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now.add(const Duration(days: 365 * 5)),
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: _selectedDeadline != null
+          ? TimeOfDay.fromDateTime(_selectedDeadline!)
+          : const TimeOfDay(hour: 23, minute: 59),
+    );
+    if (!mounted) return;
+
+    final time = pickedTime ?? const TimeOfDay(hour: 23, minute: 59);
+    setState(() {
+      _selectedDeadline = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        time.hour,
+        time.minute,
+      );
+    });
+  }
+}
+
+class _DeadlineBadge extends StatelessWidget {
+  const _DeadlineBadge({
+    required this.label,
+    required this.isOverdue,
+    required this.isDueToday,
+    required this.isCompleted,
+    required this.palette,
+  });
+
+  final String label;
+  final bool isOverdue;
+  final bool isDueToday;
+  final bool isCompleted;
+  final RhythmPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    final IconData icon;
+
+    if (isCompleted) {
+      bg = palette.surfaceInset;
+      fg = palette.textMuted;
+      icon = Icons.event_available_rounded;
+    } else if (isOverdue) {
+      bg = palette.coralTint;
+      fg = palette.onCoralTint;
+      icon = Icons.warning_amber_rounded;
+    } else if (isDueToday) {
+      bg = palette.peachTint;
+      fg = palette.onPeachTint;
+      icon = Icons.schedule_rounded;
+    } else {
+      bg = palette.periwinkleTint;
+      fg = palette.onPeriwinkleTint;
+      icon = Icons.event_rounded;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: fg,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeadlineQuickChip extends StatelessWidget {
+  const _DeadlineQuickChip({
+    required this.label,
+    required this.icon,
+    required this.palette,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final RhythmPalette palette;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: highlighted ? palette.peachTint : palette.surfaceInset,
+          borderRadius: BorderRadius.circular(999),
+          border: palette.isAnime
+              ? Border.all(color: palette.inkOutline, width: 1.4)
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: highlighted ? palette.onPeachTint : palette.textMuted,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: highlighted ? palette.onPeachTint : palette.onCanvas,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

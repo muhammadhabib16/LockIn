@@ -41,7 +41,8 @@ class NotesRepository {
       'notes',
       where: categoryId != null ? 'category_id = ?' : null,
       whereArgs: categoryId != null ? [categoryId] : null,
-      orderBy: 'is_completed ASC, is_pinned_to_popup DESC, created_at DESC',
+      orderBy:
+          'is_completed ASC, is_pinned_to_popup DESC, CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC, due_at ASC, created_at DESC',
     );
     return rows.map(NoteModel.fromMap).toList(growable: false);
   }
@@ -51,6 +52,7 @@ class NotesRepository {
     required String title,
     String content = '',
     bool isPinnedToPopup = false,
+    int? dueAt,
   }) async {
     final db = await _dbHelper.database;
     final id = await db.insert('notes', {
@@ -59,6 +61,7 @@ class NotesRepository {
       'content': content.trim(),
       'is_completed': 0,
       'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
+      'due_at': dueAt,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
     await syncPinnedTasksToPrefs();
@@ -71,6 +74,7 @@ class NotesRepository {
     required String title,
     required String content,
     required bool isPinnedToPopup,
+    int? dueAt,
   }) async {
     final db = await _dbHelper.database;
     await db.update(
@@ -80,6 +84,7 @@ class NotesRepository {
         'title': title.trim(),
         'content': content.trim(),
         'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
+        'due_at': dueAt,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -128,15 +133,21 @@ class NotesRepository {
     final db = await _dbHelper.database;
     final rows = await db.query(
       'notes',
-      columns: ['title'],
+      columns: ['title', 'due_at'],
       where: 'is_pinned_to_popup = 1 AND is_completed = 0',
-      orderBy: 'created_at DESC',
+      orderBy:
+          'CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC, due_at ASC, created_at DESC',
       limit: 3,
     );
-    final titles = rows
-        .map((row) => (row['title'] as String?) ?? '')
-        .where((title) => title.isNotEmpty)
-        .toList(growable: false);
+    final titles = rows.map((row) {
+      final title = (row['title'] as String?) ?? '';
+      final dueAt = row['due_at'] as int?;
+      if (dueAt == null) return title;
+      final dueLabel = NoteModel.formatDeadline(
+        DateTime.fromMillisecondsSinceEpoch(dueAt),
+      );
+      return dueLabel != null ? '$title ($dueLabel)' : title;
+    }).where((title) => title.isNotEmpty).toList(growable: false);
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(pinnedTasksPrefsKey, jsonEncode(titles));

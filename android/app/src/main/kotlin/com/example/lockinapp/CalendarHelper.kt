@@ -34,6 +34,7 @@ class CalendarHelper(private val context: Context) {
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
             CalendarContract.Calendars.ACCOUNT_NAME,
+            CalendarContract.Calendars.ACCOUNT_TYPE,
             CalendarContract.Calendars.CALENDAR_COLOR,
             CalendarContract.Calendars.IS_PRIMARY,
             CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
@@ -52,6 +53,7 @@ class CalendarHelper(private val context: Context) {
             val idIdx = c.getColumnIndex(CalendarContract.Calendars._ID)
             val nameIdx = c.getColumnIndex(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
             val accountIdx = c.getColumnIndex(CalendarContract.Calendars.ACCOUNT_NAME)
+            val accountTypeIdx = c.getColumnIndex(CalendarContract.Calendars.ACCOUNT_TYPE)
             val colorIdx = c.getColumnIndex(CalendarContract.Calendars.CALENDAR_COLOR)
             val primaryIdx = c.getColumnIndex(CalendarContract.Calendars.IS_PRIMARY)
             val accessIdx = c.getColumnIndex(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
@@ -59,19 +61,28 @@ class CalendarHelper(private val context: Context) {
             while (c.moveToNext()) {
                 val accessLevel = if (accessIdx >= 0) c.getInt(accessIdx) else 0
                 val isWritable = accessLevel >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
+                val accountName = c.getString(accountIdx) ?: ""
+                val accountType = if (accountTypeIdx >= 0) (c.getString(accountTypeIdx) ?: "") else ""
+                val isGoogle = accountType == "com.google" || accountName.contains("@gmail.com", ignoreCase = true)
                 result.add(
                     mapOf(
                         "id" to c.getLong(idIdx).toString(),
                         "name" to (c.getString(nameIdx) ?: "Kalender"),
-                        "accountName" to (c.getString(accountIdx) ?: ""),
+                        "accountName" to accountName,
                         "color" to (if (colorIdx >= 0) c.getInt(colorIdx) else 0xFF5B7CFA.toInt()),
                         "isPrimary" to (primaryIdx >= 0 && c.getInt(primaryIdx) == 1),
-                        "isWritable" to isWritable
+                        "isWritable" to isWritable,
+                        "_isGoogle" to isGoogle
                     )
                 )
             }
         }
-        return result
+        // Prioritaskan akun Google/Gmail (dan primary) di urutan paling atas agar tidak default ke "PC Sync"
+        result.sortWith(
+            compareByDescending<Map<String, Any?>> { it["_isGoogle"] == true }
+                .thenByDescending { it["isPrimary"] == true }
+        )
+        return result.map { it - "_isGoogle" }
     }
 
     fun getEvents(startMs: Long, endMs: Long): List<Map<String, Any?>> {

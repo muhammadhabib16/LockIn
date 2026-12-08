@@ -503,7 +503,7 @@ class ThemeSettingsScreen extends ConsumerWidget {
                         Text(
                           perms != null
                               ? '${perms.grantedCount} of 4 Android permissions enabled'
-                              : 'Manage Overlay, Accessibility, Alarm & Battery',
+                              : 'Manage Overlay, Usage Access, Alarm & Battery',
                           style: TextStyle(fontSize: 12, color: p.textMuted),
                         ),
                       ],

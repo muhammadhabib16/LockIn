@@ -33,14 +33,18 @@ class BlockerBridge {
     await _channel.invokeMethod<void>('requestOverlayPermission');
   }
 
-  Future<bool> hasAccessibilityPermission() async {
+  Future<bool> hasUsageAccessPermission() async {
     final result =
-        await _channel.invokeMethod<bool>('hasAccessibilityPermission');
+        await _channel.invokeMethod<bool>('hasUsageAccessPermission');
     return result ?? false;
   }
 
-  Future<void> openAccessibilitySettings() async {
-    await _channel.invokeMethod<void>('openAccessibilitySettings');
+  Future<void> openUsageAccessSettings() async {
+    await _channel.invokeMethod<void>('openUsageAccessSettings');
+  }
+
+  Future<void> syncBlockerService() async {
+    await _channel.invokeMethod<void>('syncBlockerService');
   }
 
   Future<bool> hasExactAlarmPermission() async {

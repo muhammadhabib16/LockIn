@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lockinapp/core/native/blocker_bridge.dart';
 import 'package:lockinapp/core/services/notification_service.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
@@ -240,6 +241,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       _keyFocusUntil,
       state.phase == PomodoroPhase.focus ? endAtMs : 0,
     );
+    await ref.read(blockerBridgeProvider).syncBlockerService();
 
     final canExact =
         ref.read(permissionControllerProvider).value?.hasExactAlarm ?? false;
@@ -274,6 +276,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyEndAt, 0);
     await prefs.setInt(_keyFocusUntil, 0);
+    await ref.read(blockerBridgeProvider).syncBlockerService();
     await ref.read(notificationServiceProvider).cancelPomodoroEnd();
 
     state = state.copyWith(
@@ -358,6 +361,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       await prefs.setInt(_keyFocusUntil, 0);
       await prefs.setInt(_keyCycles, nextCycles);
       await prefs.setString(_keyPhase, nextPhase.storageValue);
+      await ref.read(blockerBridgeProvider).syncBlockerService();
 
       if (showNotification) {
         final (title, body) = _completionCopy(finishedPhase);

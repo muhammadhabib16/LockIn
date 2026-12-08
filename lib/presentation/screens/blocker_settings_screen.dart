@@ -40,9 +40,9 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
     final configAsync = ref.watch(blockerControllerProvider);
     final appsAsync = ref.watch(installedAppsProvider);
     final perms = ref.watch(permissionControllerProvider).value;
-    final hasAccessibility = perms?.hasAccessibility ?? false;
+    final hasUsageAccess = perms?.hasUsageAccess ?? false;
     final hasOverlay = perms?.hasOverlay ?? false;
-    final isServiceReady = hasAccessibility && hasOverlay;
+    final isServiceReady = hasUsageAccess && hasOverlay;
     final controller = ref.read(blockerControllerProvider.notifier);
 
     return SafeArea(
@@ -111,7 +111,7 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                             ? 'Paused'
                             : (isServiceReady
                                 ? 'Active'
-                                : 'Needs Accessibility'),
+                                : 'Needs Permission'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -133,10 +133,10 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                   palette: p,
                   backgroundColor: p.coralTint,
                   onTap: () {
-                    if (!hasAccessibility) {
+                    if (!hasUsageAccess) {
                       ref
                           .read(permissionControllerProvider.notifier)
-                          .openAccessibilitySettings();
+                          .openUsageAccessSettings();
                     } else {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -157,8 +157,8 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              !hasAccessibility
-                                  ? 'Accessibility Service is OFF'
+                              !hasUsageAccess
+                                  ? 'Usage Access is OFF'
                                   : 'Overlay Permission Needed',
                               style: TextStyle(
                                 fontSize: 14,
@@ -168,8 +168,8 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              !hasAccessibility
-                                  ? 'Tap here → Installed apps → LockIn App Blocker → Turn ON so 2m timer can detect social media.'
+                              !hasUsageAccess
+                                  ? 'Tap here → select LockIn → Permit usage access (100% safe for banking apps).'
                                   : 'Tap here to allow Display Over Other Apps.',
                               style: TextStyle(
                                 fontSize: 12,

@@ -128,47 +128,37 @@ class OverlayManager(private val context: Context) {
             onOpenApp()
         }
 
-        @Suppress("DEPRECATION")
-        val primaryType = if (Settings.canDrawOverlays(context)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
-                WindowManager.LayoutParams.TYPE_PHONE
-            }
-        } else {
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        if (!Settings.canDrawOverlays(context)) {
+            Log.w("LockInBlocker", "SYSTEM_ALERT_WINDOW not granted, cannot show overlay")
+            releaseResources()
+            return
         }
 
-        val buildParams = { type: Int ->
-            WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                type,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.CENTER
-            }
+        @Suppress("DEPRECATION")
+        val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
         }
 
         try {
-            windowManager.addView(view, buildParams(primaryType))
+            windowManager.addView(view, params)
             overlayView = view
             pauseBackgroundMedia()
         } catch (e: Exception) {
-            Log.w("LockInBlocker", "Primary overlay failed, falling back to TYPE_ACCESSIBILITY_OVERLAY", e)
-            try {
-                windowManager.addView(
-                    view,
-                    buildParams(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-                )
-                overlayView = view
-                pauseBackgroundMedia()
-            } catch (fallbackErr: Exception) {
-                Log.e("LockInBlocker", "Failed to show overlay", fallbackErr)
-                releaseResources()
-            }
+            Log.e("LockInBlocker", "Failed to show overlay", e)
+            releaseResources()
         }
     }
 

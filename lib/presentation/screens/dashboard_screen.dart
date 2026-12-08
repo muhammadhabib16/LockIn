@@ -256,13 +256,13 @@ class DashboardScreen extends ConsumerWidget {
             data: (cfg) {
               final perms = permissionAsync.value;
               final serviceReady =
-                  (perms?.hasAccessibility ?? false) && (perms?.hasOverlay ?? false);
+                  (perms?.hasUsageAccess ?? false) && (perms?.hasOverlay ?? false);
               final effectiveActive = cfg.isBlockerActive && serviceReady;
 
               final enabledSchedules =
                   cfg.schedules.where((s) => s.enabled).toList();
               final scheduleHint = !serviceReady && cfg.isBlockerActive
-                  ? 'Tap to enable Accessibility Service'
+                  ? 'Tap to enable Usage Access'
                   : (enabledSchedules.isNotEmpty
                       ? 'Next: ${enabledSchedules.first.formattedRange.split(' ').first} ${enabledSchedules.first.name}'
                       : '${cfg.usageLimitMinutes}m limit • ${cfg.cooldownDurationMinutes}m cooldown');

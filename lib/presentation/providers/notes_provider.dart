@@ -142,6 +142,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     required String title,
     String content = '',
     bool isPinnedToPopup = false,
+    int? dueAt,
   }) async {
     if (title.trim().isEmpty) return;
     final repo = ref.read(notesRepositoryProvider);
@@ -150,6 +151,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
       title: title,
       content: content,
       isPinnedToPopup: isPinnedToPopup,
+      dueAt: dueAt,
     );
     await refresh();
   }
@@ -160,6 +162,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     required String title,
     required String content,
     required bool isPinnedToPopup,
+    int? dueAt,
   }) async {
     if (title.trim().isEmpty) return;
     final repo = ref.read(notesRepositoryProvider);
@@ -169,6 +172,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
       title: title,
       content: content,
       isPinnedToPopup: isPinnedToPopup,
+      dueAt: dueAt,
     );
     await refresh();
   }

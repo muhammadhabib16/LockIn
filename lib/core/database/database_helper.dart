@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'lockin_productivity.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _database;
 
@@ -27,6 +27,11 @@ class DatabaseHelper {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE notes ADD COLUMN due_at INTEGER');
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE categories (
@@ -44,6 +49,7 @@ class DatabaseHelper {
             content TEXT,
             is_completed INTEGER DEFAULT 0,
             is_pinned_to_popup INTEGER DEFAULT 0,
+            due_at INTEGER,
             created_at INTEGER NOT NULL,
             FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
           )

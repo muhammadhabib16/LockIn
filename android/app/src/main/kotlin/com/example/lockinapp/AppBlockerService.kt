@@ -1,41 +1,119 @@
 package com.example.lockinapp
 
-import android.accessibilityservice.AccessibilityService
+import android.app.AppOpsManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /**
- * Mesin deteksi aplikasi aktif secara real-time di latar belakang.
- * Kebal terhadap loop kedap-kedip (self-overlay event) dan gangguan window transient OEM.
+ * Foreground Service berbasis UsageStatsManager (tanpa AccessibilityService).
+ * 100% aman berdampingan dengan semua aplikasi perbankan (Livin', BRImo, myBCA, BCA mobile, dll.).
+ * Otomatis berhenti polling (0% CPU) saat layar dimatikan (ACTION_SCREEN_OFF).
  */
-class AppBlockerService : AccessibilityService() {
+class AppBlockerService : Service() {
 
     companion object {
         private const val TAG = "LockInBlocker"
+        private const val CHANNEL_ID = "lockin_blocker_guard_channel"
+        private const val NOTIFICATION_ID = 4100
+        private const val POLL_INTERVAL_MS = 1500L
+
+        fun hasUsageAccessPermission(context: Context): Boolean {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            }
+            return mode == AppOpsManager.MODE_ALLOWED
+        }
+
+        fun shouldRun(context: Context): Boolean {
+            if (!hasUsageAccessPermission(context) || !Settings.canDrawOverlays(context)) {
+                return false
+            }
+            val evaluator = ScheduleEvaluator(context)
+            if (evaluator.isBlockerActive()) return true
+            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val raw = prefs.all["flutter.pomodoro_focus_until"]
+            val pomodoroUntil = when (raw) {
+                is Long -> raw
+                is Int -> raw.toLong()
+                is String -> raw.toLongOrNull() ?: 0L
+                else -> 0L
+            }
+            return pomodoroUntil > System.currentTimeMillis()
+        }
+
+        fun syncServiceState(context: Context) {
+            if (shouldRun(context)) {
+                start(context)
+            } else {
+                stop(context)
+            }
+        }
+
+        fun start(context: Context) {
+            val intent = Intent(context, AppBlockerService::class.java)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to start AppBlockerService", e)
+            }
+        }
+
+        fun stop(context: Context) {
+            try {
+                context.stopService(Intent(context, AppBlockerService::class.java))
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to stop AppBlockerService", e)
+            }
+        }
     }
 
     private lateinit var evaluator: ScheduleEvaluator
     private lateinit var overlayManager: OverlayManager
+    private lateinit var usageStatsManager: UsageStatsManager
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var heartbeatRunnable: Runnable? = null
+    private var pollRunnable: Runnable? = null
 
-    private var currentActivePackage: String? = null
+    private var lastKnownForegroundPkg: String? = null
     private var trackedTargetPackage: String? = null
-    private var currentlyBlockedPackage: String? = null
+    private var targetSessionStartElapsedMs: Long = 0L
+    private var lastDailyFlushElapsedMs: Long = 0L
     private var waitingForUserDismiss: Boolean = false
-    private var sessionElapsedSeconds: Long = 0L
-    private var unpersistedDailySeconds: Long = 0L
     private var isScreenInteractive: Boolean = true
-    private var isScreenReceiverRegistered = false
+    private var isScreenReceiverRegistered: Boolean = false
 
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -43,95 +121,55 @@ class AppBlockerService : AccessibilityService() {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenInteractive = false
                     flushDailyUsageIfNeeded()
-                    stopHeartbeat()
-                    currentlyBlockedPackage = null
+                    stopPolling()
+                    resetTrackingSession()
                     waitingForUserDismiss = false
                     overlayManager.hideOverlay()
                 }
-                Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     isScreenInteractive = true
-                    val fg = resolveForegroundAppPackage() ?: currentActivePackage
-                    if (fg != null && !isTransientSystemOverlay(fg)) {
-                        handleForegroundPackage(fg, forceEvaluate = true)
-                    }
+                    startPolling()
                 }
             }
         }
     }
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
+    override fun onCreate() {
+        super.onCreate()
         evaluator = ScheduleEvaluator(this)
         overlayManager = OverlayManager(this)
+        usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        isScreenInteractive = powerManager.isInteractive
+
         registerScreenReceiver()
-        Log.d(TAG, "AppBlockerService connected and active")
-
-        val initialPkg = resolveForegroundAppPackage()
-        if (initialPkg != null && !isTransientSystemOverlay(initialPkg)) {
-            handleForegroundPackage(initialPkg, forceEvaluate = true)
+        startForegroundSafe()
+        if (isScreenInteractive) {
+            startPolling()
         }
+        Log.d(TAG, "AppBlockerService (UsageStats FGS) created")
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!isScreenInteractive) return
-        val type = event?.eventType ?: return
-        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            type != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) {
-            return
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundSafe()
+        if (!shouldRun(this)) {
+            stopSelf()
+            return START_NOT_STICKY
         }
-
-        val eventPkg = event.packageName?.toString()
-        val eventClass = event.className?.toString() ?: ""
-
-        // PENTING: Saat pop-up overlay kita sendiri muncul, Android menembak event dengan
-        // packageName == com.example.lockinapp (FrameLayout/Button). Jangan anggap itu sebagai
-        // perpindahan aplikasi agar overlay tidak menutup dirinya sendiri (penyebab kedap-kedip)!
-        if (eventPkg == packageName) {
-            val isOpeningMainApp =
-                type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                    eventClass == MainActivity::class.java.name
-            if (!isOpeningMainApp) {
-                return
-            }
+        if (isScreenInteractive && pollRunnable == null) {
+            startPolling()
         }
-
-        // Saat overlay sedang tampil, pertahankan overlay sampai pengguna menekan tombol tutup/Kembali ke Home
-        if (overlayManager.isShowing) {
-            if (waitingForUserDismiss) {
-                return
-            }
-            val underlyingApp = resolveForegroundAppPackage() ?: return
-            if (underlyingApp == currentlyBlockedPackage) {
-                return
-            }
-            handleForegroundPackage(underlyingApp, forceEvaluate = true)
-            return
-        }
-
-        val resolvedPkg = if (eventPkg == null || isTransientSystemOverlay(eventPkg)) {
-            resolveForegroundAppPackage() ?: return
-        } else {
-            eventPkg
-        }
-
-        if (isTransientSystemOverlay(resolvedPkg)) return
-        handleForegroundPackage(resolvedPkg, forceEvaluate = false)
+        return START_STICKY
     }
 
-    override fun onInterrupt() {
-        flushDailyUsageIfNeeded()
-        stopHeartbeat()
-        currentlyBlockedPackage = null
-        if (::overlayManager.isInitialized) {
-            overlayManager.hideOverlay()
-        }
-    }
+    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
         flushDailyUsageIfNeeded()
-        stopHeartbeat()
-        currentlyBlockedPackage = null
+        stopPolling()
+        resetTrackingSession()
+        waitingForUserDismiss = false
         if (::overlayManager.isInitialized) {
             overlayManager.hideOverlay()
         }
@@ -139,145 +177,198 @@ class AppBlockerService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun handleForegroundPackage(pkg: String, forceEvaluate: Boolean) {
-        if (!::evaluator.isInitialized || !::overlayManager.isInitialized) return
+    private fun startForegroundSafe() {
+        val notification = buildSilentGuardNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
 
-        if (!forceEvaluate &&
-            pkg == currentActivePackage &&
-            (heartbeatRunnable != null ||
-                (overlayManager.isShowing && currentlyBlockedPackage == pkg))
-        ) {
+    private fun buildSilentGuardNotification(): Notification {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "LockIn Focus Guard",
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                description = "Menjaga pemantau App Blocker aktif di latar belakang tanpa mengganggu."
+                setShowBadge(false)
+                enableLights(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
+        }
+
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        val pendingIntent = if (launchIntent != null) {
+            PendingIntent.getActivity(
+                this,
+                0,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            null
+        }
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("LockIn Focus Guard Active")
+            .setContentText("Melindungi fokusmu di latar belakang")
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setOngoing(true)
+            .setSilent(true)
+            .apply {
+                if (pendingIntent != null) setContentIntent(pendingIntent)
+            }
+            .build()
+    }
+
+    private fun startPolling() {
+        if (pollRunnable != null) return
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!isScreenInteractive) {
+                    pollRunnable = null
+                    return
+                }
+                if (!shouldRun(this@AppBlockerService)) {
+                    stopSelf()
+                    return
+                }
+
+                pollForegroundApp()
+                mainHandler.postDelayed(this, POLL_INTERVAL_MS)
+            }
+        }
+        pollRunnable = runnable
+        mainHandler.post(runnable)
+    }
+
+    private fun stopPolling() {
+        pollRunnable?.let { mainHandler.removeCallbacks(it) }
+        pollRunnable = null
+    }
+
+    private fun pollForegroundApp() {
+        if (overlayManager.isShowing && waitingForUserDismiss) {
             return
         }
 
-        if (trackedTargetPackage != null && trackedTargetPackage != pkg) {
-            Log.d(TAG, "Left target app $trackedTargetPackage -> $pkg")
-            flushDailyUsageIfNeeded()
-            stopHeartbeat()
+        val detectedPkg = queryLatestForegroundPackage()
+        if (!detectedPkg.isNullOrBlank() && !isTransientSystemOverlay(detectedPkg)) {
+            lastKnownForegroundPkg = detectedPkg
         }
 
-        currentActivePackage = pkg
+        val activePkg = lastKnownForegroundPkg ?: return
 
-        // Jika pengguna benar-benar membuka MainActivity aplikasi LockIn sendiri
-        if (pkg == packageName) {
-            currentlyBlockedPackage = null
-            if (overlayManager.isShowing) {
+        // Jika berpindah keluar dari aplikasi target sebelumnya
+        if (trackedTargetPackage != null && trackedTargetPackage != activePkg) {
+            flushDailyUsageIfNeeded()
+            resetTrackingSession()
+        }
+
+        // Jangan blokir LockIn sendiri
+        if (activePkg == packageName) {
+            if (overlayManager.isShowing && !waitingForUserDismiss) {
                 overlayManager.hideOverlay()
             }
             return
         }
 
-        when (val decision = evaluator.evaluateApp(pkg)) {
+        when (val decision = evaluator.evaluateApp(activePkg)) {
             is BlockDecision.NotTargeted -> {
-                stopHeartbeat()
-                currentlyBlockedPackage = null
-                if (overlayManager.isShowing) {
+                resetTrackingSession()
+                if (overlayManager.isShowing && !waitingForUserDismiss) {
                     overlayManager.hideOverlay()
                 }
             }
             is BlockDecision.BlockNow -> {
-                Log.d(TAG, "Blocking $pkg immediately: ${decision.reasonBadge}")
-                stopHeartbeat()
-                showBlockOverlay(pkg, decision.reasonBadge)
+                resetTrackingSession()
+                showBlockOverlay(decision.reasonBadge)
             }
             is BlockDecision.AllowWithTimer -> {
-                currentlyBlockedPackage = null
-                if (overlayManager.isShowing) {
-                    overlayManager.hideOverlay()
-                }
-                Log.d(TAG, "Target app $pkg allowed for ${decision.remainingSeconds}s")
-                startHeartbeat(pkg)
-            }
-        }
-    }
-
-    private fun startHeartbeat(pkg: String) {
-        if (trackedTargetPackage != pkg) {
-            trackedTargetPackage = pkg
-            sessionElapsedSeconds = 0L
-            unpersistedDailySeconds = 0L
-        }
-        heartbeatRunnable?.let { mainHandler.removeCallbacks(it) }
-
-        val runnable = object : Runnable {
-            override fun run() {
-                if (!isScreenInteractive) return
-
-                val actualFg = resolveForegroundAppPackage() ?: currentActivePackage
-                if (actualFg != null && actualFg != pkg && !isTransientSystemOverlay(actualFg)) {
-                    handleForegroundPackage(actualFg, forceEvaluate = true)
-                    return
+                val nowElapsed = SystemClock.elapsedRealtime()
+                if (trackedTargetPackage != activePkg) {
+                    trackedTargetPackage = activePkg
+                    targetSessionStartElapsedMs = nowElapsed
+                    lastDailyFlushElapsedMs = nowElapsed
+                    Log.d(TAG, "Tracking target app: $activePkg (limit ${evaluator.getUsageLimitMinutes()}m)")
                 }
 
-                when (val liveDecision = evaluator.evaluateApp(pkg)) {
-                    is BlockDecision.NotTargeted -> {
-                        stopHeartbeat()
-                        return
-                    }
-                    is BlockDecision.BlockNow -> {
-                        flushDailyUsageIfNeeded()
-                        stopHeartbeat()
-                        showBlockOverlay(pkg, liveDecision.reasonBadge)
-                        return
-                    }
-                    is BlockDecision.AllowWithTimer -> {
-                    }
-                }
-
-                sessionElapsedSeconds += 1L
-                unpersistedDailySeconds += 1L
-
-                if (unpersistedDailySeconds >= 5L) {
+                // Flush akumulasi harian tiap 6 detik
+                if (nowElapsed - lastDailyFlushElapsedMs >= 6000L) {
                     flushDailyUsageIfNeeded()
                 }
 
+                val sessionElapsedSec = (nowElapsed - targetSessionStartElapsedMs) / 1000L
+                val pendingDailySec = (nowElapsed - lastDailyFlushElapsedMs) / 1000L
                 val limitSeconds = evaluator.getUsageLimitMinutes() * 60L
-                val totalUsed =
+
+                val totalUsedSec =
                     if (evaluator.getUsageLimitMode() == ScheduleEvaluator.MODE_DAILY_TOTAL) {
-                        evaluator.getDailyUsageSeconds(pkg) + unpersistedDailySeconds
+                        evaluator.getDailyUsageSeconds(activePkg) + pendingDailySec
                     } else {
-                        sessionElapsedSeconds
+                        sessionElapsedSec
                     }
 
-                if (totalUsed >= limitSeconds) {
-                    Log.d(TAG, "Limit reached for $pkg ($totalUsed / $limitSeconds s) -> showing overlay")
+                if (totalUsedSec >= limitSeconds) {
+                    Log.d(TAG, "Limit reached for $activePkg ($totalUsedSec / $limitSeconds s)")
                     flushDailyUsageIfNeeded()
-                    stopHeartbeat()
-                    evaluator.triggerCooldown(pkg)
+                    resetTrackingSession()
+                    evaluator.triggerCooldown(activePkg)
                     val cooldownMin = evaluator.getCooldownDurationMinutes()
-                    showBlockOverlay(pkg, "🔒 Unlocked in ${cooldownMin}m")
-                    return
+                    showBlockOverlay("🔒 Unlocked in ${cooldownMin}m")
                 }
-
-                mainHandler.postDelayed(this, 1000L)
             }
         }
-
-        heartbeatRunnable = runnable
-        mainHandler.postDelayed(runnable, 1000L)
     }
 
-    private fun stopHeartbeat() {
-        heartbeatRunnable?.let { mainHandler.removeCallbacks(it) }
-        heartbeatRunnable = null
-        trackedTargetPackage = null
-        sessionElapsedSeconds = 0L
-        unpersistedDailySeconds = 0L
-    }
+    /**
+     * Membaca UsageEvents dalam 10 detik terakhir untuk menemukan aplikasi foreground terbaru.
+     */
+    private fun queryLatestForegroundPackage(): String? {
+        return try {
+            val now = System.currentTimeMillis()
+            val windowMs = if (lastKnownForegroundPkg == null) 60_000L else 10_000L
+            val events = usageStatsManager.queryEvents(now - windowMs, now)
+            val event = UsageEvents.Event()
+            var latestPkg: String? = null
+            var latestTime = 0L
 
-    private fun flushDailyUsageIfNeeded() {
-        val pkg = trackedTargetPackage ?: return
-        if (unpersistedDailySeconds <= 0L) return
-        val delta = unpersistedDailySeconds
-        unpersistedDailySeconds = 0L
-        if (evaluator.getUsageLimitMode() == ScheduleEvaluator.MODE_DAILY_TOTAL) {
-            evaluator.addDailyUsageSeconds(pkg, delta)
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+                } else {
+                    @Suppress("DEPRECATION")
+                    event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                }
+                if (isResumed && event.timeStamp >= latestTime) {
+                    val pkg = event.packageName
+                    if (!pkg.isNullOrBlank() && !isTransientSystemOverlay(pkg)) {
+                        latestPkg = pkg
+                        latestTime = event.timeStamp
+                    }
+                }
+            }
+            latestPkg
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to query usage events", e)
+            null
         }
     }
 
-    private fun showBlockOverlay(pkg: String, reasonBadge: String) {
+    private fun showBlockOverlay(reasonBadge: String) {
         val wasAlreadyShowing = overlayManager.isShowing
-        currentlyBlockedPackage = pkg
         waitingForUserDismiss = true
 
         val content = evaluator.buildPopupContent(reasonBadge)
@@ -285,14 +376,12 @@ class AppBlockerService : AccessibilityService() {
             content = content,
             onGoHome = {
                 waitingForUserDismiss = false
-                currentlyBlockedPackage = null
-                currentActivePackage = null
-                performGlobalAction(GLOBAL_ACTION_HOME)
+                lastKnownForegroundPkg = null
+                navigateToHome()
             },
             onOpenApp = {
                 waitingForUserDismiss = false
-                currentlyBlockedPackage = null
-                currentActivePackage = packageName
+                lastKnownForegroundPkg = packageName
                 val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
@@ -302,61 +391,43 @@ class AppBlockerService : AccessibilityService() {
             }
         )
 
-        // Dorong aplikasi sosmed (TikTok / IG Reels / YouTube Shorts) langsung ke background
-        // agar OS memanggil onPause()/onStop() dan video/suaranya 100% berhenti seketika.
+        // Dorong TikTok / IG Reels / YouTube Shorts ke background agar video & audio 100% berhenti
         if (!wasAlreadyShowing) {
             mainHandler.postDelayed({
                 if (overlayManager.isShowing && waitingForUserDismiss) {
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    navigateToHome()
                 }
             }, 80L)
         }
     }
 
-    /**
-     * Mencari package aplikasi utama (TYPE_APPLICATION) yang sedang tampil di layar,
-     * mengabaikan window TYPE_APPLICATION_OVERLAY / TYPE_ACCESSIBILITY_OVERLAY milik kita sendiri
-     * serta overlay sistem seperti SystemUI, Magic Ring, Smart Panel, dan IME.
-     */
-    private fun resolveForegroundAppPackage(): String? {
+    private fun navigateToHome() {
         try {
-            val windowList = windows
-            if (!windowList.isNullOrEmpty()) {
-                for (win in windowList) {
-                    if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
-                        (win.isActive || win.isFocused)
-                    ) {
-                        val pkg = win.root?.packageName?.toString()
-                        if (!pkg.isNullOrBlank() && !isTransientSystemOverlay(pkg)) {
-                            return pkg
-                        }
-                    }
-                }
-                for (win in windowList) {
-                    if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
-                        val pkg = win.root?.packageName?.toString()
-                        if (!pkg.isNullOrBlank() && !isTransientSystemOverlay(pkg)) {
-                            return pkg
-                        }
-                    }
-                }
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-        } catch (_: Exception) {
+            startActivity(homeIntent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not navigate to Home", e)
         }
+    }
 
-        val rootPkg = try {
-            rootInActiveWindow?.packageName?.toString()
-        } catch (_: Exception) {
-            null
+    private fun resetTrackingSession() {
+        trackedTargetPackage = null
+        targetSessionStartElapsedMs = 0L
+        lastDailyFlushElapsedMs = 0L
+    }
+
+    private fun flushDailyUsageIfNeeded() {
+        val pkg = trackedTargetPackage ?: return
+        if (lastDailyFlushElapsedMs <= 0L) return
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val deltaSec = (nowElapsed - lastDailyFlushElapsedMs) / 1000L
+        lastDailyFlushElapsedMs = nowElapsed
+        if (deltaSec > 0L && evaluator.getUsageLimitMode() == ScheduleEvaluator.MODE_DAILY_TOTAL) {
+            evaluator.addDailyUsageSeconds(pkg, deltaSec)
         }
-        // Jangan kembalikan packageName sendiri dari rootInActiveWindow jika itu berasal dari overlay
-        if (!rootPkg.isNullOrBlank() &&
-            !isTransientSystemOverlay(rootPkg) &&
-            !(overlayManager.isShowing && rootPkg == packageName)
-        ) {
-            return rootPkg
-        }
-        return null
     }
 
     private fun isTransientSystemOverlay(pkg: String): Boolean {

@@ -180,18 +180,17 @@ class _PermissionOnboardingScreenState
                         ),
                         const SizedBox(height: 12),
 
-                        // 2. Accessibility Service + Android 13+ tip
+                        // 2. Usage Access (Safe for banking apps)
                         _PermissionChecklistCard(
                           palette: p,
-                          icon: Icons.accessibility_new_rounded,
+                          icon: Icons.bar_chart_rounded,
                           iconBg: p.periwinkleTint,
                           iconColor: p.onPeriwinkleTint,
-                          title: 'Accessibility Service',
-                          subtitle: 'Detects when a watched app opens.',
-                          isGranted: perms.hasAccessibility,
-                          onAllow: controller.openAccessibilitySettings,
-                          extraTip:
-                              'Android 13+ tip: Open App Info → top-right ⋮ menu → Allow restricted settings.',
+                          title: 'Usage Access',
+                          subtitle:
+                              'Detects watched apps cleanly without Accessibility (safe for banking apps).',
+                          isGranted: perms.hasUsageAccess,
+                          onAllow: controller.openUsageAccessSettings,
                         ),
                         const SizedBox(height: 12),
 
@@ -273,7 +272,6 @@ class _PermissionChecklistCard extends StatelessWidget {
     required this.subtitle,
     required this.isGranted,
     required this.onAllow,
-    this.extraTip,
   });
 
   final RhythmPalette palette;
@@ -284,7 +282,6 @@ class _PermissionChecklistCard extends StatelessWidget {
   final String subtitle;
   final bool isGranted;
   final VoidCallback onAllow;
-  final String? extraTip;
 
   @override
   Widget build(BuildContext context) {
@@ -380,37 +377,6 @@ class _PermissionChecklistCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (extraTip != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: palette.peachTint,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: palette.onPeachTint,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      extraTip!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.35,
-                        color: palette.onPeachTint,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );

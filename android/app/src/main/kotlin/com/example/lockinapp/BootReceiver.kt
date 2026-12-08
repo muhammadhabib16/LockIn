@@ -28,6 +28,9 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
 
+        // Hidupkan kembali Foreground Service App Blocker jika sedang aktif
+        AppBlockerService.syncServiceState(context)
+
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val endAtRaw = prefs.all[KEY_END_AT]
         val endAtMs = when (endAtRaw) {

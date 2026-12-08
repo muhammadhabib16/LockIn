@@ -3,7 +3,6 @@ package com.example.lockinapp
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlarmManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,7 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.TextUtils
 import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -49,11 +47,15 @@ class MainActivity : FlutterActivity() {
                     requestOverlayPermission()
                     result.success(true)
                 }
-                "hasAccessibilityPermission" -> {
-                    result.success(hasAccessibilityPermission())
+                "hasUsageAccessPermission" -> {
+                    result.success(AppBlockerService.hasUsageAccessPermission(this))
                 }
-                "openAccessibilitySettings" -> {
-                    openAccessibilitySettings()
+                "openUsageAccessSettings" -> {
+                    openUsageAccessSettings()
+                    result.success(true)
+                }
+                "syncBlockerService" -> {
+                    AppBlockerService.syncServiceState(this)
                     result.success(true)
                 }
                 "hasExactAlarmPermission" -> {
@@ -177,6 +179,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        AppBlockerService.syncServiceState(this)
+    }
+
     override fun onDestroy() {
         backgroundExecutor.shutdown()
         super.onDestroy()
@@ -196,30 +203,21 @@ class MainActivity : FlutterActivity() {
         startActivity(intent)
     }
 
-    private fun hasAccessibilityPermission(): Boolean {
-        val expectedComponent = ComponentName(this, AppBlockerService::class.java)
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-
-        val splitter = TextUtils.SimpleStringSplitter(':')
-        splitter.setString(enabledServices)
-        while (splitter.hasNext()) {
-            val componentNameString = splitter.next()
-            val enabledComponent = ComponentName.unflattenFromString(componentNameString)
-            if (enabledComponent != null && enabledComponent == expectedComponent) {
-                return true
+    private fun openUsageAccessSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                Uri.parse("package:$packageName")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            startActivity(intent)
+        } catch (_: Exception) {
+            val fallback = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(fallback)
         }
-        return false
-    }
-
-    private fun openAccessibilitySettings() {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        startActivity(intent)
     }
 
     private fun hasExactAlarmPermission(): Boolean {
