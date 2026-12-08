@@ -7,11 +7,13 @@ class CalendarState {
     required this.hasPermission,
     required this.calendars,
     required this.events,
+    required this.loadedMonth,
   });
 
   final bool hasPermission;
   final List<DeviceCalendarModel> calendars;
   final List<CalendarEventModel> events;
+  final DateTime loadedMonth;
 
   List<DeviceCalendarModel> get writableCalendars =>
       calendars.where((c) => c.isWritable).toList(growable: false);
@@ -26,43 +28,64 @@ class CalendarState {
           e.start.day == date.day;
     }).toList(growable: false);
   }
+
+  bool hasEventsOnDate(DateTime date) {
+    return events.any((e) {
+      return e.start.year == date.year &&
+          e.start.month == date.month &&
+          e.start.day == date.day;
+    });
+  }
 }
 
 class CalendarNotifier extends AsyncNotifier<CalendarState> {
+  DateTime _focusedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+
   @override
   Future<CalendarState> build() async {
-    return _loadCalendarData();
+    return _loadCalendarData(_focusedMonth);
   }
 
-  Future<CalendarState> _loadCalendarData() async {
+  Future<CalendarState> _loadCalendarData(DateTime month) async {
     final bridge = ref.read(calendarBridgeProvider);
     final hasPerm = await bridge.hasCalendarPermission();
     if (!hasPerm) {
-      return const CalendarState(
+      return CalendarState(
         hasPermission: false,
-        calendars: [],
-        events: [],
+        calendars: const [],
+        events: const [],
+        loadedMonth: month,
       );
     }
 
-    final now = DateTime.now();
-    final startOfToday = DateTime(now.year, now.month, now.day);
-    final monday =
-        startOfToday.subtract(Duration(days: startOfToday.weekday - 1));
-    final endRange = monday.add(const Duration(days: 14));
+    final firstOfMonth = DateTime(month.year, month.month, 1);
+    final nextMonth = DateTime(month.year, month.month + 1, 1);
+    final startRange = firstOfMonth.subtract(const Duration(days: 7));
+    final endRange = nextMonth.add(const Duration(days: 7));
 
     final calendars = await bridge.getCalendars();
-    final events = await bridge.getEvents(start: monday, end: endRange);
+    final events = await bridge.getEvents(start: startRange, end: endRange);
 
     return CalendarState(
       hasPermission: true,
       calendars: calendars,
       events: events,
+      loadedMonth: firstOfMonth,
     );
   }
 
+  Future<void> ensureMonthLoaded(DateTime date) async {
+    final targetMonth = DateTime(date.year, date.month);
+    if (_focusedMonth.year == targetMonth.year &&
+        _focusedMonth.month == targetMonth.month) {
+      return;
+    }
+    _focusedMonth = targetMonth;
+    state = await AsyncValue.guard(() => _loadCalendarData(_focusedMonth));
+  }
+
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_loadCalendarData);
+    state = await AsyncValue.guard(() => _loadCalendarData(_focusedMonth));
   }
 
   Future<void> requestPermission() async {

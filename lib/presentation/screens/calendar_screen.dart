@@ -46,12 +46,44 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   static const List<String> _dayShort = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   late DateTime _selectedDate;
+  late DateTime _displayedMonth;
+  bool _isExpanded = false;
 
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
+    _displayedMonth = DateTime(now.year, now.month, 1);
+  }
+
+  void _selectDate(DateTime date) {
+    final normalized = DateTime(date.year, date.month, date.day);
+    final monthChanged = normalized.year != _displayedMonth.year ||
+        normalized.month != _displayedMonth.month;
+    setState(() {
+      _selectedDate = normalized;
+      if (monthChanged) {
+        _displayedMonth = DateTime(normalized.year, normalized.month, 1);
+      }
+    });
+    if (monthChanged) {
+      ref.read(calendarProvider.notifier).ensureMonthLoaded(normalized);
+    }
+  }
+
+  void _shiftMonth(int deltaMonths) {
+    final nextMonth =
+        DateTime(_displayedMonth.year, _displayedMonth.month + deltaMonths, 1);
+    setState(() {
+      _displayedMonth = nextMonth;
+    });
+    ref.read(calendarProvider.notifier).ensureMonthLoaded(nextMonth);
+  }
+
+  void _jumpToToday() {
+    final now = DateTime.now();
+    _selectDate(DateTime(now.year, now.month, now.day));
   }
 
   @override
@@ -67,8 +99,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         _selectedDate.subtract(Duration(days: _selectedDate.weekday - 1));
     final weekDays =
         List.generate(7, (idx) => monday.add(Duration(days: idx)));
+    final activeMonth = _isExpanded ? _displayedMonth : _selectedDate;
     final monthTitle =
-        '${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}';
+        '${_monthNames[activeMonth.month - 1]} ${activeMonth.year}';
 
     return Scaffold(
       backgroundColor: p.canvas,
@@ -112,155 +145,155 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              monthTitle,
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: p.onCanvas,
-                                letterSpacing: -0.25,
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () =>
+                              setState(() => _isExpanded = !_isExpanded),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    monthTitle,
+                                    style: TextStyle(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.onCanvas,
+                                      letterSpacing: -0.25,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    _isExpanded
+                                        ? Icons.keyboard_arrow_up_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 22,
+                                    color: p.textMuted,
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: calState.hasPermission
-                                    ? p.mintTint
-                                    : p.peachTint,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                calState.hasPermission
-                                    ? 'Google Synced'
-                                    : 'Permission Required',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                              const SizedBox(height: 2),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
                                   color: calState.hasPermission
-                                      ? p.onMintTint
-                                      : p.onPeachTint,
+                                      ? p.mintTint
+                                      : p.peachTint,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  calState.hasPermission
+                                      ? 'Google Synced'
+                                      : 'Permission Required',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: calState.hasPermission
+                                        ? p.onMintTint
+                                        : p.onPeachTint,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () {
-                        if (!calState.hasPermission) {
-                          notifier.requestPermission();
-                          return;
-                        }
-                        if (calState.writableCalendars.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'No writable Google Calendar account found on device.',
-                              ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () =>
+                              setState(() => _isExpanded = !_isExpanded),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: _isExpanded
+                                  ? p.periwinkleTint
+                                  : p.surfaceContainer,
+                              shape: BoxShape.circle,
+                              border: p.cardBorder,
+                              boxShadow: p.cardShadow,
                             ),
-                          );
-                          return;
-                        }
-                        _showAddEventSheet(
-                          context,
-                          p,
-                          calState.writableCalendars,
-                        );
-                      },
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: RhythmPalette.periwinkle,
-                          shape: BoxShape.circle,
-                          border: p.isAnime
-                              ? Border.all(color: p.inkOutline, width: 2)
-                              : null,
+                            child: Icon(
+                              _isExpanded
+                                  ? Icons.unfold_less_rounded
+                                  : Icons.calendar_view_month_rounded,
+                              size: 20,
+                              color: _isExpanded
+                                  ? p.onPeriwinkleTint
+                                  : p.onCanvas,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          size: 22,
-                          color: RhythmPalette.onPeriwinkle,
+                        const SizedBox(width: 8),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () {
+                            if (!calState.hasPermission) {
+                              notifier.requestPermission();
+                              return;
+                            }
+                            if (calState.writableCalendars.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'No writable Google Calendar account found on device.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            _showAddEventSheet(
+                              context,
+                              p,
+                              calState.writableCalendars,
+                            );
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: RhythmPalette.periwinkle,
+                              shape: BoxShape.circle,
+                              border: p.isAnime
+                                  ? Border.all(color: p.inkOutline, width: 2)
+                                  : null,
+                            ),
+                            child: const Icon(
+                              Icons.add_rounded,
+                              size: 22,
+                              color: RhythmPalette.onPeriwinkle,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 18),
 
-                // Weekly Date Strip
+                // Expandable Calendar Card (Week Strip <-> Full Month Grid)
                 RhythmCard(
                   palette: p,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 10,
+                    horizontal: 10,
+                    vertical: 12,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(7, (idx) {
-                      final d = weekDays[idx];
-                      final isSelected = d.year == _selectedDate.year &&
-                          d.month == _selectedDate.month &&
-                          d.day == _selectedDate.day;
-
-                      return Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () => setState(() => _selectedDate = d),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? RhythmPalette.periwinkle
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
-                              border: isSelected && p.isAnime
-                                  ? Border.all(color: p.inkOutline, width: 1.5)
-                                  : null,
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  _dayShort[idx],
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: isSelected
-                                        ? RhythmPalette.onPeriwinkle
-                                        : p.textMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${d.day}',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: isSelected
-                                        ? RhythmPalette.onPeriwinkle
-                                        : p.onCanvas,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _isExpanded
+                        ? _buildMonthGrid(calState, p)
+                        : _buildWeekStrip(weekDays, calState, p),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -359,6 +392,240 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildWeekStrip(
+    List<DateTime> weekDays,
+    CalendarState calState,
+    RhythmPalette p,
+  ) {
+    final now = DateTime.now();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: List.generate(7, (idx) {
+        final d = weekDays[idx];
+        final isSelected = _isSameDay(d, _selectedDate);
+        final isToday = _isSameDay(d, now);
+        final hasEvent = calState.hasEventsOnDate(d);
+
+        return Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => _selectDate(d),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color:
+                    isSelected ? RhythmPalette.periwinkle : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                border: isSelected && p.isAnime
+                    ? Border.all(color: p.inkOutline, width: 1.5)
+                    : (isToday && !isSelected
+                        ? Border.all(color: RhythmPalette.periwinkle, width: 1.4)
+                        : null),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    _dayShort[idx],
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected
+                          ? RhythmPalette.onPeriwinkle
+                          : p.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${d.day}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: isSelected
+                          ? RhythmPalette.onPeriwinkle
+                          : p.onCanvas,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: hasEvent
+                          ? (isSelected
+                              ? RhythmPalette.onPeriwinkle
+                              : RhythmPalette.sky)
+                          : Colors.transparent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildMonthGrid(CalendarState calState, RhythmPalette p) {
+    final now = DateTime.now();
+    final firstOfMonth =
+        DateTime(_displayedMonth.year, _displayedMonth.month, 1);
+    final leadingDays = firstOfMonth.weekday - 1; // Mon=1 -> 0 leading
+    final daysInMonth =
+        DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
+    final totalCells = ((leadingDays + daysInMonth + 6) ~/ 7) * 7;
+    final gridStart = firstOfMonth.subtract(Duration(days: leadingDays));
+
+    return Column(
+      children: [
+        // Navigasi Bulan (< | Today | >)
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Previous month',
+              onPressed: () => _shiftMonth(-1),
+              icon: Icon(Icons.chevron_left_rounded, color: p.onCanvas),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: _jumpToToday,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: p.surfaceInset,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Today',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: p.onCanvas,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Next month',
+              onPressed: () => _shiftMonth(1),
+              icon: Icon(Icons.chevron_right_rounded, color: p.onCanvas),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+
+        // Header Hari (M T W T F S S)
+        Row(
+          children: _dayShort
+              .map(
+                (label) => Expanded(
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: p.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 8),
+
+        // Grid Tanggal Bulanan
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 4,
+            childAspectRatio: 0.92,
+          ),
+          itemCount: totalCells,
+          itemBuilder: (context, idx) {
+            final d = gridStart.add(Duration(days: idx));
+            final inMonth = d.month == _displayedMonth.month &&
+                d.year == _displayedMonth.year;
+            final isSelected = _isSameDay(d, _selectedDate);
+            final isToday = _isSameDay(d, now);
+            final hasEvent = calState.hasEventsOnDate(d);
+
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _selectDate(d),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? RhythmPalette.periwinkle
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                  border: isSelected && p.isAnime
+                      ? Border.all(color: p.inkOutline, width: 1.5)
+                      : (isToday && !isSelected
+                          ? Border.all(
+                              color: RhythmPalette.periwinkle,
+                              width: 1.5,
+                            )
+                          : null),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${d.day}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: isSelected || isToday
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? RhythmPalette.onPeriwinkle
+                            : (inMonth
+                                ? p.onCanvas
+                                : p.textMuted.withValues(alpha: 0.4)),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: hasEvent
+                            ? (isSelected
+                                ? RhythmPalette.onPeriwinkle
+                                : RhythmPalette.sky)
+                            : Colors.transparent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
   List<_TimelineEntry> _buildTimelineEntries({
