@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
+import 'package:lockinapp/data/models/category_model.dart';
 import 'package:lockinapp/data/models/daily_stat_model.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/calendar_provider.dart';
+import 'package:lockinapp/presentation/providers/notes_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
@@ -49,6 +51,7 @@ class DashboardScreen extends ConsumerWidget {
     final permissionAsync = ref.watch(permissionControllerProvider);
     final blockerAsync = ref.watch(blockerControllerProvider);
     final streakAsync = ref.watch(streakProvider);
+    final notesAsync = ref.watch(notesProvider);
     final calendarAsync = ref.watch(calendarProvider);
     final pomodoroState = ref.watch(pomodoroProvider);
 
@@ -482,6 +485,265 @@ class DashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
 
+          // Pinned Priority Tasks & Notes (from code.html)
+          notesAsync.when(
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (notesState) {
+              final pinnedTasks = notesState.notes
+                  .where((n) => !n.isCompleted && n.isPinnedToPopup)
+                  .toList(growable: false);
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Priority Tasks',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: p.onCanvas,
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () =>
+                            ref.read(mainTabProvider.notifier).setTab(2),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.peachTint,
+                            borderRadius: BorderRadius.circular(999),
+                            border: p.isAnime
+                                ? Border.all(color: p.inkOutline, width: 1.2)
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.push_pin_rounded,
+                                size: 13,
+                                color: p.onPeachTint,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${pinnedTasks.length} Pinned',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.onPeachTint,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (pinnedTasks.isEmpty)
+                    RhythmCard(
+                      palette: p,
+                      padding: const EdgeInsets.all(14),
+                      onTap: () =>
+                          ref.read(mainTabProvider.notifier).setTab(2),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.push_pin_outlined,
+                            size: 20,
+                            color: p.textMuted,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'No pinned tasks yet. Pin important tasks in Notes to track them here.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: p.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (int i = 0; i < pinnedTasks.length; i++) ...[
+                          Builder(
+                            builder: (context) {
+                              final note = pinnedTasks[i];
+                              final category =
+                                  notesState.categoryById(note.categoryId);
+                              final (catBg, catFg) = category != null
+                                  ? _categoryTint(category, p)
+                                  : (p.skyTint, p.onSkyTint);
+                              final dueText = note.formattedDue;
+
+                              return RhythmCard(
+                                palette: p,
+                                padding: const EdgeInsets.all(12),
+                                onTap: () => ref
+                                    .read(mainTabProvider.notifier)
+                                    .setTab(2),
+                                child: Row(
+                                  children: [
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () => ref
+                                          .read(notesProvider.notifier)
+                                          .toggleNoteCompleted(note),
+                                      child: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          color: Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(7),
+                                          border: Border.all(
+                                            color: p.isAnime
+                                                ? p.inkOutline
+                                                : p.borderSubtle,
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            note.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              color: p.onCanvas,
+                                            ),
+                                          ),
+                                          if (category != null ||
+                                              dueText != null) ...[
+                                            const SizedBox(height: 5),
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 4,
+                                              children: [
+                                                if (category != null)
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: catBg,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      category.name,
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: catFg,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                if (dueText != null)
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: note.isOverdue
+                                                          ? p.coralTint
+                                                          : (note.isDueToday
+                                                              ? p.peachTint
+                                                              : p.surfaceInset),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons
+                                                              .schedule_rounded,
+                                                          size: 11,
+                                                          color: note.isOverdue
+                                                              ? p.onCoralTint
+                                                              : (note.isDueToday
+                                                                  ? p.onPeachTint
+                                                                  : p.textMuted),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 3,
+                                                        ),
+                                                        Text(
+                                                          dueText,
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: note
+                                                                    .isOverdue
+                                                                ? p.onCoralTint
+                                                                : (note.isDueToday
+                                                                    ? p.onPeachTint
+                                                                    : p.textMuted),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.push_pin_rounded,
+                                      size: 18,
+                                      color: RhythmPalette.peach,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          if (i < pinnedTasks.length - 1)
+                            const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+                  const SizedBox(height: 20),
+                ],
+              );
+            },
+          ),
+
           // Today's Agenda (Google Calendar)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -647,6 +909,21 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+  (Color, Color) _categoryTint(CategoryModel cat, RhythmPalette p) {
+    final lower = cat.name.toLowerCase();
+    if (lower.contains('belanja') || cat.colorHex.contains('34D399')) {
+      return (p.mintTint, p.onMintTint);
+    }
+    if (lower.contains('ide') ||
+        cat.colorHex.contains('FB923C') ||
+        cat.colorHex.contains('FBBF24')) {
+      return (p.peachTint, p.onPeachTint);
+    }
+    if (lower.contains('penting') || cat.colorHex.contains('F87171')) {
+      return (p.coralTint, p.onCoralTint);
+    }
+    return (p.skyTint, p.onSkyTint);
   }
 }
 
