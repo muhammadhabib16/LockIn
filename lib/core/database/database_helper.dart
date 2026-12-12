@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'lockin_productivity.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
 
   Database? _database;
 
@@ -31,6 +31,14 @@ class DatabaseHelper {
         if (oldVersion < 2) {
           await db.execute('ALTER TABLE notes ADD COLUMN due_at INTEGER');
         }
+        if (oldVersion < 3) {
+          await db.execute('ALTER TABLE notes ADD COLUMN completed_at INTEGER');
+          await db.update(
+            'notes',
+            {'completed_at': DateTime.now().millisecondsSinceEpoch},
+            where: 'is_completed = 1 AND completed_at IS NULL',
+          );
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -50,6 +58,7 @@ class DatabaseHelper {
             is_completed INTEGER DEFAULT 0,
             is_pinned_to_popup INTEGER DEFAULT 0,
             due_at INTEGER,
+            completed_at INTEGER,
             created_at INTEGER NOT NULL,
             FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
           )

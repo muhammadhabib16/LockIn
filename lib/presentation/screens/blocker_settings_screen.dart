@@ -374,6 +374,41 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                         cooldownDurationMinutes: v.round(),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Divider(color: p.surfaceInset, height: 1),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Sync Lock Across Apps',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.onCanvas,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'When one app is blocked, all monitored apps lock together.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: p.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Switch(
+                          value: config.syncBlockAcrossApps,
+                          onChanged: controller.toggleSyncBlockAcrossApps,
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

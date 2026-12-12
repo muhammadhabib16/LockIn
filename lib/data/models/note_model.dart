@@ -7,8 +7,11 @@ class NoteModel {
     required this.isCompleted,
     required this.isPinnedToPopup,
     this.dueAt,
+    this.completedAt,
     required this.createdAt,
   });
+
+  static const Duration completedRetentionDuration = Duration(days: 3);
 
   final int id;
   final int categoryId;
@@ -17,6 +20,7 @@ class NoteModel {
   final bool isCompleted;
   final bool isPinnedToPopup;
   final int? dueAt;
+  final int? completedAt;
   final int createdAt;
 
   static const List<String> _shortMonths = [
@@ -36,6 +40,37 @@ class NoteModel {
 
   DateTime? get dueDateTime =>
       dueAt != null ? DateTime.fromMillisecondsSinceEpoch(dueAt!) : null;
+
+  DateTime? get completedDateTime => completedAt != null
+      ? DateTime.fromMillisecondsSinceEpoch(completedAt!)
+      : null;
+
+  DateTime? get expiresAt =>
+      completedDateTime?.add(completedRetentionDuration);
+
+  Duration? get remainingBeforeExpiry {
+    if (!isCompleted) return null;
+    final exp = expiresAt;
+    if (exp == null) return null;
+    final diff = exp.difference(DateTime.now());
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  String? get expiryLabel {
+    final rem = remainingBeforeExpiry;
+    if (rem == null) return null;
+    if (rem.inDays >= 1) {
+      final days = rem.inHours > rem.inDays * 24 ? rem.inDays + 1 : rem.inDays;
+      return 'Expires in ${days.clamp(1, 3)}d';
+    }
+    if (rem.inHours >= 1) {
+      return 'Expires in ${rem.inHours}h';
+    }
+    if (rem.inMinutes >= 1) {
+      return 'Expires in ${rem.inMinutes}m';
+    }
+    return 'Expiring soon';
+  }
 
   bool get isOverdue {
     final dt = dueDateTime;
@@ -83,6 +118,7 @@ class NoteModel {
       isCompleted: ((map['is_completed'] as int?) ?? 0) == 1,
       isPinnedToPopup: ((map['is_pinned_to_popup'] as int?) ?? 0) == 1,
       dueAt: map['due_at'] as int?,
+      completedAt: map['completed_at'] as int?,
       createdAt: (map['created_at'] as int?) ?? 0,
     );
   }
@@ -96,6 +132,8 @@ class NoteModel {
     bool? isPinnedToPopup,
     int? dueAt,
     bool clearDueAt = false,
+    int? completedAt,
+    bool clearCompletedAt = false,
     int? createdAt,
   }) {
     return NoteModel(
@@ -106,6 +144,8 @@ class NoteModel {
       isCompleted: isCompleted ?? this.isCompleted,
       isPinnedToPopup: isPinnedToPopup ?? this.isPinnedToPopup,
       dueAt: clearDueAt ? null : (dueAt ?? this.dueAt),
+      completedAt:
+          clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt ?? this.createdAt,
     );
   }

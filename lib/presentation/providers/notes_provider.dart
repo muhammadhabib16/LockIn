@@ -37,6 +37,8 @@ class NotesState {
 
   int get activeCount => notes.where((n) => !n.isCompleted).length;
 
+  int get completedCount => notes.where((n) => n.isCompleted).length;
+
   int get pinnedActiveCount =>
       notes.where((n) => !n.isCompleted && n.isPinnedToPopup).length;
 
@@ -180,6 +182,12 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
   Future<void> deleteNote(int id) async {
     final repo = ref.read(notesRepositoryProvider);
     await repo.deleteNote(id);
+    await refresh();
+  }
+
+  Future<void> clearCompletedNotes({int? categoryId}) async {
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.clearCompletedNotes(categoryId: categoryId);
     await refresh();
   }
 

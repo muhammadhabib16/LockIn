@@ -35,14 +35,31 @@ class NotesRepository {
     await syncPinnedTasksToPrefs();
   }
 
+  Future<int> purgeExpiredCompletedNotes() async {
+    final db = await _dbHelper.database;
+    final cutoffMs = DateTime.now()
+        .subtract(NoteModel.completedRetentionDuration)
+        .millisecondsSinceEpoch;
+    final deleted = await db.delete(
+      'notes',
+      where: 'is_completed = 1 AND completed_at IS NOT NULL AND completed_at <= ?',
+      whereArgs: [cutoffMs],
+    );
+    if (deleted > 0) {
+      await syncPinnedTasksToPrefs();
+    }
+    return deleted;
+  }
+
   Future<List<NoteModel>> getNotes({int? categoryId}) async {
+    await purgeExpiredCompletedNotes();
     final db = await _dbHelper.database;
     final rows = await db.query(
       'notes',
       where: categoryId != null ? 'category_id = ?' : null,
       whereArgs: categoryId != null ? [categoryId] : null,
       orderBy:
-          'is_completed ASC, is_pinned_to_popup DESC, CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC, due_at ASC, created_at DESC',
+          'is_completed ASC, is_pinned_to_popup DESC, CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC, due_at ASC, completed_at DESC, created_at DESC',
     );
     return rows.map(NoteModel.fromMap).toList(growable: false);
   }
@@ -98,6 +115,20 @@ class NotesRepository {
     await syncPinnedTasksToPrefs();
   }
 
+  Future<void> clearCompletedNotes({int? categoryId}) async {
+    final db = await _dbHelper.database;
+    if (categoryId != null) {
+      await db.delete(
+        'notes',
+        where: 'is_completed = 1 AND category_id = ?',
+        whereArgs: [categoryId],
+      );
+    } else {
+      await db.delete('notes', where: 'is_completed = 1');
+    }
+    await syncPinnedTasksToPrefs();
+  }
+
   Future<void> setNoteCompleted({
     required int id,
     required bool isCompleted,
@@ -105,7 +136,11 @@ class NotesRepository {
     final db = await _dbHelper.database;
     await db.update(
       'notes',
-      {'is_completed': isCompleted ? 1 : 0},
+      {
+        'is_completed': isCompleted ? 1 : 0,
+        'completed_at':
+            isCompleted ? DateTime.now().millisecondsSinceEpoch : null,
+      },
       where: 'id = ?',
       whereArgs: [id],
     );

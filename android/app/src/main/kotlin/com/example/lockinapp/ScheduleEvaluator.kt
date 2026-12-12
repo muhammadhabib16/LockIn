@@ -56,6 +56,7 @@ class ScheduleEvaluator(context: Context) {
         private const val KEY_SCHEDULES = "${PREFIX}schedules_json"
         private const val KEY_THEME_MODE = "${PREFIX}app_theme_mode"
         private const val KEY_THEME_STYLE = "${PREFIX}app_theme_style"
+        private const val KEY_SYNC_BLOCK_ACROSS_APPS = "${PREFIX}sync_block_across_apps"
 
         const val MODE_PER_SESSION = "PER_SESSION"
         const val MODE_DAILY_TOTAL = "DAILY_TOTAL"
@@ -66,6 +67,10 @@ class ScheduleEvaluator(context: Context) {
 
     fun isBlockerActive(): Boolean {
         return prefs.getBoolean(KEY_IS_ACTIVE, false)
+    }
+
+    fun isSyncBlockAcrossApps(): Boolean {
+        return prefs.getBoolean(KEY_SYNC_BLOCK_ACROSS_APPS, true)
     }
 
     fun getBlockedPackages(): Set<String> {
@@ -146,7 +151,15 @@ class ScheduleEvaluator(context: Context) {
         val cooldownMs = getCooldownDurationMinutes() * 60_000L
         val unlockAt = nowMs + cooldownMs
         val mapObj = readJsonObject(KEY_UNLOCK_TIMESTAMPS)
-        mapObj.put(packageName, unlockAt)
+        if (isSyncBlockAcrossApps()) {
+            val targets = getBlockedPackages().toMutableSet()
+            targets.add(packageName)
+            for (pkg in targets) {
+                mapObj.put(pkg, unlockAt)
+            }
+        } else {
+            mapObj.put(packageName, unlockAt)
+        }
         prefs.edit().putString(KEY_UNLOCK_TIMESTAMPS, mapObj.toString()).apply()
         return unlockAt
     }
@@ -212,7 +225,17 @@ class ScheduleEvaluator(context: Context) {
 
     private fun getUnlockTimestamp(packageName: String): Long {
         val mapObj = readJsonObject(KEY_UNLOCK_TIMESTAMPS)
-        return mapObj.optLong(packageName, 0L)
+        if (!isSyncBlockAcrossApps()) {
+            return mapObj.optLong(packageName, 0L)
+        }
+        var maxUnlockAt = mapObj.optLong(packageName, 0L)
+        for (pkg in getBlockedPackages()) {
+            val ts = mapObj.optLong(pkg, 0L)
+            if (ts > maxUnlockAt) {
+                maxUnlockAt = ts
+            }
+        }
+        return maxUnlockAt
     }
 
     private fun getPinnedTasks(): List<String> {

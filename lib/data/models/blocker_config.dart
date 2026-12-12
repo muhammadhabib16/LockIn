@@ -44,6 +44,7 @@ class BlockerConfig {
     required this.popupMediaPath,
     required this.popupVideoMuted,
     this.showPinnedTasksOnPopup = true,
+    this.syncBlockAcrossApps = true,
     required this.unlockTimestamps,
     required this.dailyUsageSeconds,
     this.schedules = const [],
@@ -60,12 +61,19 @@ class BlockerConfig {
   final String popupMediaPath;
   final bool popupVideoMuted;
   final bool showPinnedTasksOnPopup;
+  final bool syncBlockAcrossApps;
   final Map<String, int> unlockTimestamps;
   final Map<String, int> dailyUsageSeconds;
   final List<FocusScheduleModel> schedules;
 
   int activeCooldownRemainingMinutes(String packageName) {
-    final unlockAt = unlockTimestamps[packageName] ?? 0;
+    int unlockAt = unlockTimestamps[packageName] ?? 0;
+    if (syncBlockAcrossApps && blockedPackages.contains(packageName)) {
+      for (final pkg in blockedPackages) {
+        final ts = unlockTimestamps[pkg] ?? 0;
+        if (ts > unlockAt) unlockAt = ts;
+      }
+    }
     final diffMs = unlockAt - DateTime.now().millisecondsSinceEpoch;
     if (diffMs <= 0) return 0;
     return (diffMs / 60000).ceil();
@@ -88,6 +96,7 @@ class BlockerConfig {
     String? popupMediaPath,
     bool? popupVideoMuted,
     bool? showPinnedTasksOnPopup,
+    bool? syncBlockAcrossApps,
     Map<String, int>? unlockTimestamps,
     Map<String, int>? dailyUsageSeconds,
     List<FocusScheduleModel>? schedules,
@@ -106,6 +115,7 @@ class BlockerConfig {
       popupVideoMuted: popupVideoMuted ?? this.popupVideoMuted,
       showPinnedTasksOnPopup:
           showPinnedTasksOnPopup ?? this.showPinnedTasksOnPopup,
+      syncBlockAcrossApps: syncBlockAcrossApps ?? this.syncBlockAcrossApps,
       unlockTimestamps: unlockTimestamps ?? this.unlockTimestamps,
       dailyUsageSeconds: dailyUsageSeconds ?? this.dailyUsageSeconds,
       schedules: schedules ?? this.schedules,

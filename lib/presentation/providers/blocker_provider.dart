@@ -23,6 +23,7 @@ class BlockerPrefsKeys {
   static const String popupMediaPath = 'popup_media_path';
   static const String popupVideoMuted = 'popup_video_muted';
   static const String showPinnedTasksOnPopup = 'show_pinned_tasks_on_popup';
+  static const String syncBlockAcrossApps = 'sync_block_across_apps';
   static const String schedulesJson = 'schedules_json';
 }
 
@@ -131,6 +132,8 @@ class BlockerController extends AsyncNotifier<BlockerConfig> {
           prefs.getBool(BlockerPrefsKeys.popupVideoMuted) ?? true,
       showPinnedTasksOnPopup:
           prefs.getBool(BlockerPrefsKeys.showPinnedTasksOnPopup) ?? true,
+      syncBlockAcrossApps:
+          prefs.getBool(BlockerPrefsKeys.syncBlockAcrossApps) ?? true,
       unlockTimestamps: unlockTimestamps,
       dailyUsageSeconds: dailyUsageSeconds,
       schedules: schedules,
@@ -265,6 +268,13 @@ class BlockerController extends AsyncNotifier<BlockerConfig> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(BlockerPrefsKeys.showPinnedTasksOnPopup, show);
     state = AsyncData(current.copyWith(showPinnedTasksOnPopup: show));
+  }
+
+  Future<void> toggleSyncBlockAcrossApps(bool enabled) async {
+    final current = state.value ?? await _loadFromPrefs();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(BlockerPrefsKeys.syncBlockAcrossApps, enabled);
+    state = AsyncData(current.copyWith(syncBlockAcrossApps: enabled));
   }
 
   Future<void> addSchedule(FocusScheduleModel schedule) async {
