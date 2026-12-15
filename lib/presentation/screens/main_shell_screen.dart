@@ -11,6 +11,7 @@ import 'package:lockinapp/presentation/screens/blocker_settings_screen.dart';
 import 'package:lockinapp/presentation/screens/dashboard_screen.dart';
 import 'package:lockinapp/presentation/screens/notes_screen.dart';
 import 'package:lockinapp/presentation/screens/pomodoro_screen.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class MainTabNotifier extends Notifier<int> {
   @override
@@ -73,84 +74,113 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     return Scaffold(
       backgroundColor: p.canvas,
       resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          IndexedStack(
-            index: currentTab,
-            children: _pages,
-          ),
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: Stack(
+          children: [
+            IndexedStack(
+              index: currentTab,
+              children: _pages,
+            ),
 
-          // Floating Pill Bottom Navigation Bar
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16 + MediaQuery.of(context).padding.bottom * 0.4,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: p.surfaceContainer,
-                    borderRadius: BorderRadius.circular(999),
-                    border: p.cardBorder,
-                    boxShadow: p.isAnime
-                        ? p.cardShadow
-                        : [
-                            BoxShadow(
-                              color: Colors.black
-                                  .withValues(alpha: p.isDark ? 0.35 : 0.08),
-                              blurRadius: 20,
-                              offset: const Offset(0, 6),
+            // Bottom Navigation: Floating Pill (Casual) vs Sharp Angular NERV Tactical Dock (Evangelion)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16 + MediaQuery.of(context).padding.bottom * 0.4,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 358),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: p.isAnime ? 8 : 12,
+                      vertical: p.isAnime ? 6 : 8,
+                    ),
+                    decoration: p.isAnime
+                        ? BoxDecoration(
+                            color: RhythmPalette.evaCard.withValues(alpha: 0.96),
+                            border: const Border(
+                              top: BorderSide(
+                                color: RhythmPalette.evaOrange,
+                                width: 2.0,
+                              ),
+                              left: BorderSide(
+                                color: RhythmPalette.evaOrange,
+                                width: 1.5,
+                              ),
+                              right: BorderSide(
+                                color: RhythmPalette.evaOrange,
+                                width: 1.5,
+                              ),
+                              bottom: BorderSide(
+                                color: RhythmPalette.evaOrange,
+                                width: 1.5,
+                              ),
                             ),
-                          ],
-                  ),
-                  child: Row(
-                    children: [
-                      _NavPillItem(
-                        label: 'Home',
-                        icon: Icons.home_outlined,
-                        activeIcon: Icons.home_rounded,
-                        isSelected: currentTab == 0,
-                        palette: p,
-                        onTap: () =>
-                            ref.read(mainTabProvider.notifier).setTab(0),
-                      ),
-                      _NavPillItem(
-                        label: 'Timer',
-                        icon: Icons.timer_outlined,
-                        activeIcon: Icons.timer_rounded,
-                        isSelected: currentTab == 1,
-                        palette: p,
-                        onTap: () =>
-                            ref.read(mainTabProvider.notifier).setTab(1),
-                      ),
-                      _NavPillItem(
-                        label: 'Notes',
-                        icon: Icons.checklist_outlined,
-                        activeIcon: Icons.checklist_rounded,
-                        isSelected: currentTab == 2,
-                        palette: p,
-                        onTap: () =>
-                            ref.read(mainTabProvider.notifier).setTab(2),
-                      ),
-                      _NavPillItem(
-                        label: 'Blocker',
-                        icon: Icons.shield_outlined,
-                        activeIcon: Icons.shield_rounded,
-                        isSelected: currentTab == 3,
-                        palette: p,
-                        onTap: () =>
-                            ref.read(mainTabProvider.notifier).setTab(3),
-                      ),
-                    ],
+                            boxShadow: p.cardShadow,
+                          )
+                        : BoxDecoration(
+                            color: p.surfaceContainer,
+                            borderRadius: BorderRadius.circular(999),
+                            border: p.cardBorder,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black
+                                    .withValues(alpha: p.isDark ? 0.35 : 0.08),
+                                blurRadius: 20,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                    child: Row(
+                      children: [
+                        _NavPillItem(
+                          label: 'Home',
+                          icon: Icons.home_outlined,
+                          activeIcon: Icons.home_rounded,
+                          isSelected: currentTab == 0,
+                          palette: p,
+                          onTap: () =>
+                              ref.read(mainTabProvider.notifier).setTab(0),
+                        ),
+                        const SizedBox(width: 4),
+                        _NavPillItem(
+                          label: 'Timer',
+                          icon: Icons.timer_outlined,
+                          activeIcon: Icons.timer_rounded,
+                          isSelected: currentTab == 1,
+                          palette: p,
+                          onTap: () =>
+                              ref.read(mainTabProvider.notifier).setTab(1),
+                        ),
+                        const SizedBox(width: 4),
+                        _NavPillItem(
+                          label: 'Notes',
+                          icon: Icons.checklist_outlined,
+                          activeIcon: Icons.checklist_rounded,
+                          isSelected: currentTab == 2,
+                          palette: p,
+                          onTap: () =>
+                              ref.read(mainTabProvider.notifier).setTab(2),
+                        ),
+                        const SizedBox(width: 4),
+                        _NavPillItem(
+                          label: 'Blocker',
+                          icon: Icons.shield_outlined,
+                          activeIcon: Icons.shield_rounded,
+                          isSelected: currentTab == 3,
+                          palette: p,
+                          onTap: () =>
+                              ref.read(mainTabProvider.notifier).setTab(3),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -175,37 +205,47 @@ class _NavPillItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEva = palette.isAnime;
     final activeBg =
-        palette.isAnime ? palette.sakuraTint : palette.periwinkleTint;
+        isEva ? RhythmPalette.evaOrangeTint : palette.periwinkleTint;
     final activeFg =
-        palette.isAnime ? palette.onSakuraTint : palette.onPeriwinkleTint;
+        isEva ? RhythmPalette.onEvaOrangeTint : palette.onPeriwinkleTint;
+    final inactiveFg = isEva ? RhythmPalette.evaMuted : palette.textMuted;
 
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(isEva ? 0 : 999),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(vertical: 5),
           decoration: BoxDecoration(
             color: isSelected ? activeBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: isEva ? null : BorderRadius.circular(999),
+            border: isEva
+                ? Border.all(
+                    color: isSelected
+                        ? RhythmPalette.evaOrange
+                        : Colors.transparent,
+                    width: 1.5,
+                  )
+                : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 isSelected ? activeIcon : icon,
-                size: 20,
-                color: isSelected ? activeFg : palette.textMuted,
+                size: 19,
+                color: isSelected ? activeFg : inactiveFg,
               ),
               const SizedBox(height: 2),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: isSelected ? activeFg : palette.textMuted,
+                  color: isSelected ? activeFg : inactiveFg,
                 ),
               ),
             ],

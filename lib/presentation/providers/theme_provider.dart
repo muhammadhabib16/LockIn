@@ -18,15 +18,47 @@ enum AppThemeStyle {
 }
 
 enum AppAccentPreset {
-  periwinkle('periwinkle', Color(0xFF5C749E), Color(0xFFF7FAFD)),
-  mint('mint', Color(0xFF5A9987), Color(0xFF071D17)),
-  peach('peach', Color(0xFFC49668), Color(0xFF1F1205)),
-  sakura('sakura', Color(0xFFB0759A), Color(0xFF1F0817));
+  periwinkle(
+    'periwinkle',
+    Color(0xFF5C749E),
+    Color(0xFFF7FAFD),
+    Color(0xFFD4773B),
+    Color(0xFF120903),
+  ),
+  mint(
+    'mint',
+    Color(0xFF5A9987),
+    Color(0xFF071D17),
+    Color(0xFF54B878),
+    Color(0xFF06140B),
+  ),
+  peach(
+    'peach',
+    Color(0xFFC49668),
+    Color(0xFF1F1205),
+    Color(0xFFD4773B),
+    Color(0xFF120903),
+  ),
+  sakura(
+    'sakura',
+    Color(0xFFB0759A),
+    Color(0xFF1F0817),
+    Color(0xFFC95B55),
+    Color(0xFF1A0605),
+  );
 
-  const AppAccentPreset(this.storageValue, this.color, this.onColor);
+  const AppAccentPreset(
+    this.storageValue,
+    this.color,
+    this.onColor,
+    this.evaColor,
+    this.onEvaColor,
+  );
   final String storageValue;
   final Color color;
   final Color onColor;
+  final Color evaColor;
+  final Color onEvaColor;
 
   static AppAccentPreset fromStorage(String? value) {
     return AppAccentPreset.values.firstWhere(
@@ -38,7 +70,7 @@ enum AppAccentPreset {
 
 class AppThemeState {
   const AppThemeState({
-    this.themeMode = ThemeMode.light,
+    this.themeMode = ThemeMode.dark,
     this.style = AppThemeStyle.casual,
     this.accent = AppAccentPreset.periwinkle,
     this.hasCompletedOnboarding = false,
@@ -106,9 +138,8 @@ class ThemeNotifier extends Notifier<AppThemeState> {
   }
 
   Future<void> setThemeStyle(AppThemeStyle style) async {
-    final nextAccent = style == AppThemeStyle.anime &&
-            state.accent == AppAccentPreset.periwinkle
-        ? AppAccentPreset.sakura
+    final nextAccent = style == AppThemeStyle.anime
+        ? AppAccentPreset.peach
         : state.accent;
     state = state.copyWith(style: style, accent: nextAccent);
     final prefs = await SharedPreferences.getInstance();
@@ -130,9 +161,9 @@ class ThemeNotifier extends Notifier<AppThemeState> {
 
   Future<void> cycleThemeMode() async {
     final next = switch (state.themeMode) {
-      ThemeMode.light => ThemeMode.dark,
-      ThemeMode.dark => ThemeMode.system,
-      ThemeMode.system => ThemeMode.light,
+      ThemeMode.dark => ThemeMode.light,
+      ThemeMode.light => ThemeMode.system,
+      ThemeMode.system => ThemeMode.dark,
     };
     await setThemeMode(next);
   }
@@ -142,7 +173,7 @@ class ThemeNotifier extends Notifier<AppThemeState> {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
       'system' => ThemeMode.system,
-      _ => ThemeMode.light,
+      _ => ThemeMode.dark,
     };
   }
 

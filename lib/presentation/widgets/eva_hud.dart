@@ -1,0 +1,821 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:lockinapp/core/theme/app_theme.dart';
+
+/// Clipper poligon chamfer khas NERV / MAGI HUD:
+/// Memotong sudut kanan-atas (top-right) dan kiri-bawah (bottom-left) secara diagonal.
+class EvaChamferClipper extends CustomClipper<Path> {
+  const EvaChamferClipper({this.cut = 14.0});
+
+  final double cut;
+
+  @override
+  Path getClip(Size size) {
+    final c = cut.clamp(0.0, math.min(size.width, size.height) * 0.45);
+    return Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width - c, 0)
+      ..lineTo(size.width, c)
+      ..lineTo(size.width, size.height)
+      ..lineTo(c, size.height)
+      ..lineTo(0, size.height - c)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant EvaChamferClipper oldClipper) =>
+      oldClipper.cut != cut;
+}
+
+/// Clipper oktagon tajam untuk emblem A.T. Field Evangelion.
+class EvaOctagonClipper extends CustomClipper<Path> {
+  const EvaOctagonClipper();
+
+  @override
+  Path getClip(Size size) {
+    final dx = size.width * 0.22;
+    final dy = size.height * 0.22;
+    return Path()
+      ..moveTo(dx, 0)
+      ..lineTo(size.width - dx, 0)
+      ..lineTo(size.width, dy)
+      ..lineTo(size.width, size.height - dy)
+      ..lineTo(size.width - dx, size.height)
+      ..lineTo(dx, size.height)
+      ..lineTo(0, size.height - dy)
+      ..lineTo(0, dy)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// Kontainer chamfer 2-lapis (bingkai luar menyala + permukaan kartu dalam).
+class EvaChamferBox extends StatelessWidget {
+  const EvaChamferBox({
+    super.key,
+    required this.child,
+    this.cut = 14.0,
+    this.borderColor = RhythmPalette.evaOrange,
+    this.backgroundColor = RhythmPalette.evaCard,
+    this.borderWidth = 2.0,
+    this.padding = const EdgeInsets.all(16),
+    this.glow = true,
+    this.onTap,
+  });
+
+  final Widget child;
+  final double cut;
+  final Color borderColor;
+  final Color backgroundColor;
+  final double borderWidth;
+  final EdgeInsetsGeometry padding;
+  final bool glow;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget inner = ClipPath(
+      clipper: EvaChamferClipper(cut: math.max(0, cut - borderWidth * 0.5)),
+      child: Container(
+        color: backgroundColor,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: padding,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Container(
+      decoration: glow
+          ? BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: borderColor.withValues(alpha: 0.24),
+                  blurRadius: 20,
+                ),
+              ],
+            )
+          : null,
+      child: ClipPath(
+        clipper: EvaChamferClipper(cut: cut),
+        child: Container(
+          color: borderColor,
+          padding: EdgeInsets.all(borderWidth),
+          child: inner,
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol aksi taktis chamfered khas Evangelion HUD.
+class EvaChamferButton extends StatelessWidget {
+  const EvaChamferButton({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.fillColor = RhythmPalette.evaOrange,
+    this.textColor = RhythmPalette.onEvaOrange,
+    this.borderColor = RhythmPalette.onEvaOrangeTint,
+    this.cut = 8.0,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+    this.expanded = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final Color fillColor;
+  final Color textColor;
+  final Color borderColor;
+  final double cut;
+  final EdgeInsetsGeometry padding;
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Row(
+      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 17, color: textColor),
+          const SizedBox(width: 6),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
+              color: textColor,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return Container(
+      width: expanded ? double.infinity : null,
+      decoration: BoxDecoration(
+        boxShadow: [
+          BoxShadow(
+            color: fillColor.withValues(alpha: 0.36),
+            blurRadius: 16,
+          ),
+        ],
+      ),
+      child: ClipPath(
+        clipper: EvaChamferClipper(cut: cut),
+        child: Container(
+          color: borderColor,
+          padding: const EdgeInsets.all(1),
+          child: ClipPath(
+            clipper: EvaChamferClipper(cut: math.max(0, cut - 0.5)),
+            child: Material(
+              color: fillColor,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: padding,
+                  child: content,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Latar CRT Terminal Evangelion: Grid taktis 24px + titik fosfor hijau 48px + scanlines + vignette.
+class EvaCrtBackground extends StatelessWidget {
+  const EvaCrtBackground({
+    super.key,
+    required this.enabled,
+    required this.child,
+  });
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const IgnorePointer(
+          child: CustomPaint(
+            painter: _EvaGridPainter(),
+          ),
+        ),
+        child,
+        const IgnorePointer(
+          child: CustomPaint(
+            painter: _EvaScanlineVignettePainter(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EvaGridPainter extends CustomPainter {
+  const _EvaGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = const Color(0xFFD4773B).withValues(alpha: 0.065)
+      ..strokeWidth = 1.0;
+
+    for (double x = 0; x < size.width; x += 24) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), linePaint);
+    }
+    for (double y = 0; y < size.height; y += 24) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+    }
+
+    final dotPaint = Paint()
+      ..color = const Color(0xFF54B878).withValues(alpha: 0.16)
+      ..style = PaintingStyle.fill;
+    for (double x = 24; x < size.width; x += 48) {
+      for (double y = 24; y < size.height; y += 48) {
+        canvas.drawCircle(Offset(x, y), 1.1, dotPaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _EvaScanlineVignettePainter extends CustomPainter {
+  const _EvaScanlineVignettePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scanPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.07)
+      ..strokeWidth = 1.0;
+    for (double y = 0; y < size.height; y += 3.5) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), scanPaint);
+    }
+
+    final rect = Offset.zero & size;
+    final vignette = RadialGradient(
+      radius: 0.92,
+      colors: [
+        Colors.transparent,
+        Colors.black.withValues(alpha: 0.16),
+      ],
+      stops: const [0.72, 1.0],
+    );
+    canvas.drawRect(rect, Paint()..shader = vignette.createShader(rect));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Tipografi judul bergaya Evangelion Matisse-EB (condensed heavy serif + chromatic phosphor shadow).
+class EvaMatisseTitle extends StatelessWidget {
+  const EvaMatisseTitle(
+    this.text, {
+    super.key,
+    this.fontSize = 24,
+    this.color = RhythmPalette.evaOnCanvas,
+    this.centered = false,
+  });
+
+  final String text;
+  final double fontSize;
+  final Color color;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform(
+      alignment: centered ? Alignment.center : Alignment.centerLeft,
+      transform: Matrix4.diagonal3Values(0.84, 1.0, 1.0),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: centered ? TextAlign.center : TextAlign.start,
+        style: TextStyle(
+          fontFamily: 'serif',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -0.6,
+          height: 1.15,
+          color: color,
+          shadows: const [
+            Shadow(
+              color: Color(0x45E60012),
+              offset: Offset(-0.6, 0),
+              blurRadius: 1,
+            ),
+            Shadow(
+              color: Color(0x4054B878),
+              offset: Offset(0.6, 0),
+              blurRadius: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Header halaman taktis NERV dengan garis pilar kiri dan kode telemetri bilingual.
+class EvaTacticalHeader extends StatelessWidget {
+  const EvaTacticalHeader({
+    super.key,
+    required this.telemetryPrefix,
+    required this.title,
+    this.accentColor = RhythmPalette.evaOrange,
+    this.onBack,
+    this.trailing,
+  });
+
+  final String telemetryPrefix;
+  final String title;
+  final Color accentColor;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: accentColor, width: 2),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (onBack != null) ...[
+            InkWell(
+              onTap: onBack,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: RhythmPalette.evaCard,
+                  border: Border.all(color: accentColor, width: 1.5),
+                ),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 18,
+                  color: accentColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.only(left: 10),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: accentColor, width: 4),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    telemetryPrefix,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.0,
+                      color: accentColor,
+                      shadows: [
+                        Shadow(
+                          color: accentColor.withValues(alpha: 0.35),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  EvaMatisseTitle(title, fontSize: 23),
+                ],
+              ),
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Strip 3-node sistem superkomputer MAGI (MELCHIOR-1, BALTHASAR-2, CASPER-3).
+class EvaMagiDeliberationStrip extends StatelessWidget {
+  const EvaMagiDeliberationStrip({
+    super.key,
+    this.compact = false,
+    this.casperStandby = true,
+  });
+
+  final bool compact;
+  final bool casperStandby;
+
+  @override
+  Widget build(BuildContext context) {
+    final nodes = [
+      (compact ? 'MEL-1' : 'MELCHIOR-1', '承認', true),
+      (compact ? 'BAL-2' : 'BALTHASAR-2', '承認', true),
+      (
+        compact ? 'CAS-3' : 'CASPER-3',
+        casperStandby ? '待機' : '承認',
+        !casperStandby,
+      ),
+    ];
+
+    return Row(
+      children: [
+        for (int i = 0; i < nodes.length; i++) ...[
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+              decoration: BoxDecoration(
+                color: RhythmPalette.evaCard,
+                border: Border.all(
+                  color: nodes[i].$3
+                      ? RhythmPalette.evaGreen
+                      : RhythmPalette.evaOrange,
+                  width: 1.4,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      nodes[i].$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: nodes[i].$3
+                            ? RhythmPalette.onEvaGreenTint
+                            : RhythmPalette.onEvaOrangeTint,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    nodes[i].$2,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: nodes[i].$3
+                          ? RhythmPalette.evaGreen
+                          : RhythmPalette.evaOrange,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (i < nodes.length - 1) const SizedBox(width: 6),
+        ],
+      ],
+    );
+  }
+}
+
+/// Bar osiloskop rasio sinkronisasi (シンクロ率 98.4%).
+class EvaSyncWaveformBar extends StatelessWidget {
+  const EvaSyncWaveformBar({
+    super.key,
+    this.syncPercent = '98.4%',
+  });
+
+  final String syncPercent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: RhythmPalette.evaInset,
+        border: Border.all(color: RhythmPalette.evaLine),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'シンクロ率 $syncPercent',
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: RhythmPalette.evaGreen,
+              shadows: [
+                Shadow(color: Color(0x4554B878), blurRadius: 4),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          const SizedBox(
+            width: 136,
+            height: 18,
+            child: CustomPaint(painter: _EvaWaveformPainter()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EvaWaveformPainter extends CustomPainter {
+  const _EvaWaveformPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = RhythmPalette.evaGreen
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+
+    const pts = <Offset>[
+      Offset(0, 10),
+      Offset(18, 10),
+      Offset(23, 4),
+      Offset(28, 16),
+      Offset(33, 2),
+      Offset(38, 18),
+      Offset(43, 10),
+      Offset(65, 10),
+      Offset(70, 5),
+      Offset(75, 15),
+      Offset(80, 3),
+      Offset(85, 17),
+      Offset(90, 10),
+      Offset(115, 10),
+      Offset(120, 6),
+      Offset(125, 14),
+      Offset(130, 10),
+      Offset(140, 10),
+    ];
+
+    final sx = size.width / 140.0;
+    final sy = size.height / 20.0;
+    final path = Path()..moveTo(pts.first.dx * sx, pts.first.dy * sy);
+    for (int i = 1; i < pts.length; i++) {
+      path.lineTo(pts[i].dx * sx, pts[i].dy * sy);
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Garis peringatan diagonal merah (-45°) khas NERV Emergency / Directive.
+class EvaHazardStrip extends StatelessWidget {
+  const EvaHazardStrip({
+    super.key,
+    this.width,
+    this.height,
+    this.color = const Color(0x88FF453A),
+  });
+
+  final double? width;
+  final double? height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _EvaHazardPainter(color: color),
+      ),
+    );
+  }
+}
+
+class _EvaHazardPainter extends CustomPainter {
+  const _EvaHazardPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 5.0;
+    const step = 11.0;
+    final maxDim = size.width + size.height;
+    for (double d = -size.height; d < maxDim; d += step) {
+      canvas.drawLine(
+        Offset(d, 0),
+        Offset(d + size.height, size.height),
+        paint,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _EvaHazardPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Emblem vektor taktis MAGI / A.T. Field (100% offline, tajam di semua ukuran).
+class EvaTacticalEmblem extends StatelessWidget {
+  const EvaTacticalEmblem({
+    super.key,
+    this.size = 56,
+    this.octagonal = false,
+  });
+
+  final double size;
+  final bool octagonal;
+
+  @override
+  Widget build(BuildContext context) {
+    final inner = Container(
+      width: size,
+      height: size,
+      color: RhythmPalette.evaInset,
+      child: CustomPaint(
+        painter: _EvaEmblemPainter(),
+      ),
+    );
+
+    if (octagonal) {
+      return ClipPath(
+        clipper: const EvaOctagonClipper(),
+        child: Container(
+          color: RhythmPalette.evaOrange,
+          padding: const EdgeInsets.all(2),
+          child: ClipPath(
+            clipper: const EvaOctagonClipper(),
+            child: inner,
+          ),
+        ),
+      );
+    }
+
+    return ClipPath(
+      clipper: const EvaChamferClipper(cut: 8),
+      child: Container(
+        color: RhythmPalette.evaOrange,
+        padding: const EdgeInsets.all(1.8),
+        child: ClipPath(
+          clipper: const EvaChamferClipper(cut: 7),
+          child: inner,
+        ),
+      ),
+    );
+  }
+}
+
+class _EvaEmblemPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = math.min(size.width, size.height) * 0.42;
+
+    // Concentric octagonal A.T. Field rings
+    final ringColors = [
+      RhythmPalette.evaOrange,
+      RhythmPalette.onEvaOrangeTint,
+      RhythmPalette.evaGreen,
+    ];
+    for (int k = 0; k < 3; k++) {
+      final rk = r * (1.0 - k * 0.27);
+      final path = Path();
+      for (int i = 0; i < 8; i++) {
+        final angle = (math.pi / 4) * i + math.pi / 8;
+        final pt = Offset(
+          c.dx + rk * math.cos(angle),
+          c.dy + rk * math.sin(angle),
+        );
+        if (i == 0) {
+          path.moveTo(pt.dx, pt.dy);
+        } else {
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+      path.close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = ringColors[k].withValues(alpha: 0.85 - k * 0.15)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
+
+    // Crosshair lines
+    final crossPaint = Paint()
+      ..color = RhythmPalette.evaOrange.withValues(alpha: 0.45)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(Offset(c.dx - r, c.dy), Offset(c.dx + r, c.dy), crossPaint);
+    canvas.drawLine(Offset(c.dx, c.dy - r), Offset(c.dx, c.dy + r), crossPaint);
+
+    // Core dot
+    canvas.drawCircle(
+      c,
+      2.4,
+      Paint()..color = RhythmPalette.evaRed,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Saklar toggle persegi tajam khas terminal NERV (otomatis kembali ke Switch biasa di mode Casual).
+class EvaAdaptiveSwitch extends StatelessWidget {
+  const EvaAdaptiveSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.palette,
+    this.activeEvaColor = RhythmPalette.evaOrange,
+  });
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final RhythmPalette palette;
+  final Color activeEvaColor;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!palette.isAnime) {
+      return Switch(value: value, onChanged: onChanged);
+    }
+
+    return GestureDetector(
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        width: 44,
+        height: 24,
+        padding: const EdgeInsets.all(2.5),
+        decoration: BoxDecoration(
+          color: value ? activeEvaColor : RhythmPalette.evaInset,
+          border: Border.all(
+            color: value
+                ? (activeEvaColor == RhythmPalette.evaGreen
+                    ? RhythmPalette.onEvaGreenTint
+                    : RhythmPalette.onEvaOrangeTint)
+                : RhythmPalette.evaLine,
+            width: 1.2,
+          ),
+          boxShadow: value
+              ? [
+                  BoxShadow(
+                    color: activeEvaColor.withValues(alpha: 0.4),
+                    blurRadius: 10,
+                  ),
+                ]
+              : null,
+        ),
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: 16,
+          height: 16,
+          color: value ? RhythmPalette.evaCanvas : RhythmPalette.evaMuted,
+        ),
+      ),
+    );
+  }
+}
