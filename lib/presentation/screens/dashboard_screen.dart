@@ -17,6 +17,7 @@ import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart
 import 'package:lockinapp/presentation/screens/screen_time_analytics_screen.dart';
 import 'package:lockinapp/presentation/screens/streak_goals_screen.dart';
 import 'package:lockinapp/presentation/screens/theme_settings_screen.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 import 'package:lockinapp/presentation/widgets/streak_badge.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -67,100 +68,36 @@ class DashboardScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
         children: [
-          // Top Header
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Hey, Ready to Focus?',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: p.onCanvas,
-                              letterSpacing: -0.25,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.wb_sunny_rounded,
-                          size: 20,
-                          color: RhythmPalette.peach,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      dateSubtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: p.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Row(
+          // Top Header: Tactical NERV Header (Evangelion) vs Casual Header
+          if (p.isAnime) ...[
+            EvaTacticalHeader(
+              telemetryPrefix: 'MAGI-01 // 神経接続 // AAA',
+              title: 'Pilot Ready, LockIn',
+              trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () =>
-                        ref.read(themeProvider.notifier).cycleThemeMode(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: RhythmPalette.evaGreenTint,
+                      border: Border.all(
+                        color: RhythmPalette.evaGreen,
+                        width: 1.5,
                       ),
-                      decoration: BoxDecoration(
-                        color: p.isAnime ? p.sakuraTint : p.surfaceContainer,
-                        borderRadius: BorderRadius.circular(999),
-                        border: p.cardBorder,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            p.isAnime
-                                ? Icons.auto_awesome_rounded
-                                : (p.isDark
-                                    ? Icons.dark_mode_rounded
-                                    : Icons.light_mode_rounded),
-                            size: 15,
-                            color: p.isAnime
-                                ? p.onSakuraTint
-                                : (p.isDark
-                                    ? RhythmPalette.periwinkle
-                                    : RhythmPalette.peach),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            p.isAnime ? 'Anime' : 'Theme',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  p.isAnime ? p.onSakuraTint : p.onCanvas,
-                            ),
-                          ),
-                        ],
+                    ),
+                    child: const Text(
+                      'SYNC 98%',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: RhythmPalette.onEvaGreenTint,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   InkWell(
-                    borderRadius: BorderRadius.circular(999),
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -169,38 +106,161 @@ class DashboardScreen extends ConsumerWidget {
                       );
                     },
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
-                        color: p.surfaceContainer,
-                        shape: BoxShape.circle,
-                        border: p.cardBorder,
+                        color: RhythmPalette.evaCard,
+                        border: Border.all(
+                          color: RhythmPalette.evaOrange,
+                          width: 1.5,
+                        ),
                         boxShadow: p.cardShadow,
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.settings_rounded,
-                        size: 20,
-                        color: p.onCanvas,
+                        size: 19,
+                        color: RhythmPalette.evaOnCanvas,
                       ),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
+            ),
+            const SizedBox(height: 12),
+            const EvaMagiDeliberationStrip(),
+            const SizedBox(height: 14),
+          ] else ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Hey, Ready to Focus?',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: p.onCanvas,
+                                letterSpacing: -0.25,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.wb_sunny_rounded,
+                            size: 20,
+                            color: RhythmPalette.peach,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        dateSubtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: p.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () =>
+                          ref.read(themeProvider.notifier).cycleThemeMode(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surfaceContainer,
+                          borderRadius: BorderRadius.circular(999),
+                          border: p.cardBorder,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              p.isDark
+                                  ? Icons.dark_mode_rounded
+                                  : Icons.light_mode_rounded,
+                              size: 15,
+                              color: p.isDark
+                                  ? RhythmPalette.periwinkle
+                                  : RhythmPalette.peach,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Theme',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: p.onCanvas,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ThemeSettingsScreen(),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: p.surfaceContainer,
+                          shape: BoxShape.circle,
+                          border: p.cardBorder,
+                          boxShadow: p.cardShadow,
+                        ),
+                        child: Icon(
+                          Icons.settings_rounded,
+                          size: 20,
+                          color: p.onCanvas,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
 
-          // Gentle Permission Setup Banner (hanya tampil jika izin inti belum lengkap)
+          // Gentle Permission Setup Banner (only if critical permissions missing)
           permissionAsync.maybeWhen(
             data: (perms) {
               if (perms.allCriticalGranted) return const SizedBox.shrink();
               return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.only(bottom: 14),
                 child: RhythmCard(
                   palette: p,
                   backgroundColor: p.peachTint,
+                  evaBorderColor: RhythmPalette.evaOrange,
+                  evaLeftAccent: RhythmPalette.evaOrange,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -239,7 +299,7 @@ class DashboardScreen extends ConsumerWidget {
             orElse: () => const SizedBox.shrink(),
           ),
 
-          // Hero Card: Productivity Streak (tap to customize Daily Streak Goals)
+          // Hero Card: Productivity Streak / UNIT-00 Neural Link
           StreakBadgeCard(
             summary: streakAsync.value ??
                 StreakSummary(
@@ -260,16 +320,16 @@ class DashboardScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // App Blocker Status Card
+          // App Blocker / A.T. Field Blocker Status Card
           blockerAsync.when(
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
             data: (cfg) {
               final perms = permissionAsync.value;
-              final serviceReady =
-                  (perms?.hasUsageAccess ?? false) && (perms?.hasOverlay ?? false);
+              final serviceReady = (perms?.hasUsageAccess ?? false) &&
+                  (perms?.hasOverlay ?? false);
               final effectiveActive = cfg.isBlockerActive && serviceReady;
 
               final enabledSchedules =
@@ -277,11 +337,18 @@ class DashboardScreen extends ConsumerWidget {
               final scheduleHint = !serviceReady && cfg.isBlockerActive
                   ? 'Tap to enable Usage Access'
                   : (enabledSchedules.isNotEmpty
-                      ? 'Next: ${enabledSchedules.first.formattedRange.split(' ').first} ${enabledSchedules.first.name}'
-                      : '${cfg.usageLimitMinutes}m limit • ${cfg.cooldownDurationMinutes}m cooldown');
+                      ? 'Next: ${enabledSchedules.first.formattedRange.split(' ').first}'
+                      : '${cfg.usageLimitMinutes}m limit');
 
               return RhythmCard(
                 palette: p,
+                evaBorderColor: effectiveActive
+                    ? RhythmPalette.evaGreen
+                    : RhythmPalette.evaLine,
+                evaLeftAccent: effectiveActive
+                    ? RhythmPalette.evaGreen
+                    : RhythmPalette.evaOrange,
+                padding: EdgeInsets.all(p.isAnime ? 14 : 16),
                 onTap: () {
                   if (!serviceReady) {
                     Navigator.of(context).push(
@@ -296,18 +363,43 @@ class DashboardScreen extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    if (p.isAnime) ...[
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: RhythmPalette.evaOrangeTint,
+                          border: Border.all(
+                            color: RhythmPalette.evaOrange,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.shield_rounded,
+                          size: 20,
+                          color: RhythmPalette.onEvaOrangeTint,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Text(
-                                'App Blocker: ${effectiveActive ? "On" : "Off"}',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: p.onCanvas,
+                              Flexible(
+                                child: Text(
+                                  p.isAnime
+                                      ? 'A.T. Field Blocker'
+                                      : 'App Blocker: ${effectiveActive ? "On" : "Off"}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.onCanvas,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -322,17 +414,28 @@ class DashboardScreen extends ConsumerWidget {
                                       : (cfg.isBlockerActive && !serviceReady
                                           ? p.coralTint
                                           : p.surfaceInset),
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: p.borderRadius(999),
+                                  border: p.isAnime
+                                      ? Border.all(
+                                          color: effectiveActive
+                                              ? RhythmPalette.evaGreen
+                                              : RhythmPalette.evaLine,
+                                        )
+                                      : null,
                                 ),
                                 child: Text(
-                                  effectiveActive
-                                      ? 'Active'
-                                      : (cfg.isBlockerActive && !serviceReady
-                                          ? 'Needs Setup'
-                                          : 'Paused'),
+                                  p.isAnime
+                                      ? (effectiveActive ? 'ACTIVE' : 'STANDBY')
+                                      : (effectiveActive
+                                          ? 'Active'
+                                          : (cfg.isBlockerActive &&
+                                                  !serviceReady
+                                              ? 'Needs Setup'
+                                              : 'Paused')),
                                   style: TextStyle(
+                                    fontFamily: p.isAnime ? 'monospace' : null,
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                     color: effectiveActive
                                         ? p.onMintTint
                                         : (cfg.isBlockerActive && !serviceReady
@@ -343,9 +446,9 @@ class DashboardScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
-                            '${cfg.blockedPackages.length} apps watched • $scheduleHint',
+                            '${cfg.blockedPackages.length} apps ${p.isAnime ? "sealed" : "watched"} • $scheduleHint',
                             style: TextStyle(
                               fontSize: 12,
                               color: p.textMuted,
@@ -357,13 +460,17 @@ class DashboardScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Switch(
+                    const SizedBox(width: 8),
+                    EvaAdaptiveSwitch(
                       value: effectiveActive,
+                      palette: p,
+                      activeEvaColor: RhythmPalette.evaOrange,
                       onChanged: (v) {
                         if (v && !serviceReady) {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => const PermissionOnboardingScreen(),
+                              builder: (_) =>
+                                  const PermissionOnboardingScreen(),
                             ),
                           );
                           return;
@@ -378,110 +485,81 @@ class DashboardScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Quick Focus Banner
-          Container(
-            decoration: BoxDecoration(
-              color: RhythmPalette.periwinkle,
-              borderRadius: BorderRadius.circular(20),
-              border: p.isAnime
-                  ? Border.all(color: p.inkOutline, width: 2)
-                  : null,
-              boxShadow: p.cardShadow,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -24,
-                  top: -24,
-                  child: Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.18),
+          // Quick Focus Banner: Hazard Strip + Chamfered CTA (Evangelion) vs Periwinkle Card (Casual)
+          if (p.isAnime)
+            EvaChamferBox(
+              cut: 8,
+              borderColor: RhythmPalette.evaOrange,
+              backgroundColor: RhythmPalette.evaCard,
+              padding: EdgeInsets.zero,
+              child: IntrinsicHeight(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        RhythmPalette.evaOrangeTint,
+                        RhythmPalette.evaCard,
+                      ],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const EvaHazardStrip(width: 10),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              pomodoroState.isRunning
-                                  ? '${pomodoroState.phase.label} Running'
-                                  : 'Quick Focus',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: RhythmPalette.onPeriwinkle,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              pomodoroState.isRunning
-                                  ? '${pomodoroState.formattedRemaining} remaining'
-                                  : 'Pauses distracting apps',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: RhythmPalette.onPeriwinkle,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () async {
-                          if (!pomodoroState.isRunning) {
-                            await ref.read(pomodoroProvider.notifier).start();
-                          }
-                          ref.read(mainTabProvider.notifier).setTab(1);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(999),
-                            border: p.isAnime
-                                ? Border.all(
-                                    color: const Color(0xFF2D3248),
-                                    width: 2,
-                                  )
-                                : null,
-                          ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Icon(
-                                pomodoroState.isRunning
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      pomodoroState.isRunning
+                                          ? 'ACTIVE // ${pomodoroState.formattedRemaining}'
+                                          : 'DIRECTIVE 01 // FOCUS',
+                                      style: const TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: RhythmPalette.onEvaOrangeTint,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      pomodoroState.isRunning
+                                          ? '${pomodoroState.phase.label} Engaged'
+                                          : 'Launch ${pomodoroState.focusMinutes}m Sprint',
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        color: RhythmPalette.evaOnCanvas,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              EvaChamferButton(
+                                label: pomodoroState.isRunning
+                                    ? 'HUD'
+                                    : 'Engage',
+                                icon: pomodoroState.isRunning
                                     ? Icons.timer_rounded
                                     : Icons.play_arrow_rounded,
-                                size: 18,
-                                color: RhythmPalette.periwinkle,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                pomodoroState.isRunning
-                                    ? 'Open Timer'
-                                    : 'Start ${pomodoroState.focusMinutes}m Focus',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1F2430),
-                                ),
+                                onTap: () async {
+                                  if (!pomodoroState.isRunning) {
+                                    await ref
+                                        .read(pomodoroProvider.notifier)
+                                        .start();
+                                  }
+                                  ref.read(mainTabProvider.notifier).setTab(1);
+                                },
                               ),
                             ],
                           ),
@@ -490,18 +568,123 @@ class DashboardScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ],
+              ),
+            )
+          else
+            Container(
+              decoration: BoxDecoration(
+                color: RhythmPalette.periwinkle,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: p.cardShadow,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -24,
+                    top: -24,
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.16),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pomodoroState.isRunning
+                                    ? '${pomodoroState.phase.label} Running'
+                                    : 'Quick Focus',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: RhythmPalette.onPeriwinkle,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                pomodoroState.isRunning
+                                    ? '${pomodoroState.formattedRemaining} remaining'
+                                    : 'Pauses distracting apps',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: RhythmPalette.onPeriwinkle,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () async {
+                            if (!pomodoroState.isRunning) {
+                              await ref.read(pomodoroProvider.notifier).start();
+                            }
+                            ref.read(mainTabProvider.notifier).setTab(1);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  pomodoroState.isRunning
+                                      ? Icons.timer_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 18,
+                                  color: RhythmPalette.periwinkle,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  pomodoroState.isRunning
+                                      ? 'Open Timer'
+                                      : 'Start ${pomodoroState.focusMinutes}m Focus',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1A1E28),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Quick Insights Row: Screen Time & Daily Movement
+          // Compact Telemetry / Quick Insights Pills (Screen Time & Daily Movement)
           Row(
             children: [
               Expanded(
                 child: RhythmCard(
                   palette: p,
-                  padding: const EdgeInsets.all(12),
+                  evaLeftAccent: RhythmPalette.evaOrange,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -512,15 +695,16 @@ class DashboardScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 38,
-                        height: 38,
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
                           color: p.skyTint,
-                          shape: BoxShape.circle,
+                          shape:
+                              p.isAnime ? BoxShape.rectangle : BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.bar_chart_rounded,
-                          size: 20,
+                          size: 18,
                           color: p.onSkyTint,
                         ),
                       ),
@@ -535,15 +719,16 @@ class DashboardScreen extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: p.onCanvas,
                               ),
                             ),
                             Text(
-                              'Usage & pickups',
+                              p.isAnime ? 'USAGE LOG' : 'Usage & pickups',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
+                                fontFamily: p.isAnime ? 'monospace' : null,
                                 fontSize: 11,
                                 color: p.textMuted,
                               ),
@@ -559,7 +744,9 @@ class DashboardScreen extends ConsumerWidget {
               Expanded(
                 child: RhythmCard(
                   palette: p,
-                  padding: const EdgeInsets.all(12),
+                  evaLeftAccent: RhythmPalette.evaGreen,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -570,15 +757,16 @@ class DashboardScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 38,
-                        height: 38,
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
                           color: p.mintTint,
-                          shape: BoxShape.circle,
+                          shape:
+                              p.isAnime ? BoxShape.rectangle : BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.directions_walk_rounded,
-                          size: 20,
+                          size: 18,
                           color: p.onMintTint,
                         ),
                       ),
@@ -593,7 +781,7 @@ class DashboardScreen extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: p.onCanvas,
                               ),
                             ),
@@ -602,11 +790,9 @@ class DashboardScreen extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
+                                fontFamily: 'monospace',
                                 fontSize: 11,
                                 color: p.textMuted,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
                               ),
                             ),
                           ],
@@ -618,9 +804,9 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // Pinned Priority Tasks & Notes (from code.html)
+          // Priority Tasks / Priority Directives
           notesAsync.when(
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
@@ -632,57 +818,73 @@ class DashboardScreen extends ConsumerWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Priority Tasks',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: p.onCanvas,
+                  Container(
+                    padding: EdgeInsets.only(bottom: p.isAnime ? 6 : 0),
+                    decoration: p.isAnime
+                        ? const BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: RhythmPalette.evaLine),
+                            ),
+                          )
+                        : null,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          p.isAnime ? 'Priority Directives' : 'Priority Tasks',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: p.onCanvas,
+                          ),
                         ),
-                      ),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () =>
-                            ref.read(mainTabProvider.notifier).setTab(2),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.peachTint,
-                            borderRadius: BorderRadius.circular(999),
-                            border: p.isAnime
-                                ? Border.all(color: p.inkOutline, width: 1.2)
-                                : null,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.push_pin_rounded,
-                                size: 13,
-                                color: p.onPeachTint,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${pinnedTasks.length} Pinned',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                        InkWell(
+                          borderRadius: p.borderRadius(999),
+                          onTap: () =>
+                              ref.read(mainTabProvider.notifier).setTab(2),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.peachTint,
+                              borderRadius: p.borderRadius(999),
+                              border: p.isAnime
+                                  ? Border.all(
+                                      color: RhythmPalette.evaOrange,
+                                      width: 1.5,
+                                    )
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.push_pin_rounded,
+                                  size: 13,
                                   color: p.onPeachTint,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  p.isAnime
+                                      ? '${pinnedTasks.length} PINNED'
+                                      : '${pinnedTasks.length} Pinned',
+                                  style: TextStyle(
+                                    fontFamily: p.isAnime ? 'monospace' : null,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.onPeachTint,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   if (pinnedTasks.isEmpty)
                     RhythmCard(
                       palette: p,
@@ -725,6 +927,12 @@ class DashboardScreen extends ConsumerWidget {
 
                               return RhythmCard(
                                 palette: p,
+                                evaBorderColor: i == 0
+                                    ? RhythmPalette.evaOrange
+                                    : RhythmPalette.evaLine,
+                                evaRightAccent: i == 0
+                                    ? RhythmPalette.evaOrange
+                                    : RhythmPalette.evaLine,
                                 padding: const EdgeInsets.all(12),
                                 onTap: () => ref
                                     .read(mainTabProvider.notifier)
@@ -732,22 +940,25 @@ class DashboardScreen extends ConsumerWidget {
                                 child: Row(
                                   children: [
                                     InkWell(
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: p.borderRadius(8),
                                       onTap: () => ref
                                           .read(notesProvider.notifier)
                                           .toggleNoteCompleted(note),
                                       child: Container(
-                                        width: 22,
-                                        height: 22,
+                                        width: 20,
+                                        height: 20,
                                         decoration: BoxDecoration(
-                                          color: Colors.transparent,
-                                          borderRadius:
-                                              BorderRadius.circular(7),
+                                          color: p.isAnime
+                                              ? RhythmPalette.evaInset
+                                              : Colors.transparent,
+                                          borderRadius: p.borderRadius(6),
                                           border: Border.all(
                                             color: p.isAnime
-                                                ? p.inkOutline
+                                                ? (i == 0
+                                                    ? RhythmPalette.evaOrange
+                                                    : RhythmPalette.evaLine)
                                                 : p.borderSubtle,
-                                            width: 2,
+                                            width: p.isAnime ? 1.5 : 2,
                                           ),
                                         ),
                                       ),
@@ -785,9 +996,15 @@ class DashboardScreen extends ConsumerWidget {
                                                     decoration: BoxDecoration(
                                                       color: catBg,
                                                       borderRadius:
-                                                          BorderRadius.circular(
-                                                        999,
-                                                      ),
+                                                          p.borderRadius(999),
+                                                      border: p.isAnime
+                                                          ? Border.all(
+                                                              color: catFg
+                                                                  .withValues(
+                                                                alpha: 0.5,
+                                                              ),
+                                                            )
+                                                          : null,
                                                     ),
                                                     child: Text(
                                                       category.name,
@@ -809,46 +1026,31 @@ class DashboardScreen extends ConsumerWidget {
                                                     decoration: BoxDecoration(
                                                       color: note.isOverdue
                                                           ? p.coralTint
-                                                          : (note.isDueToday
-                                                              ? p.peachTint
-                                                              : p.surfaceInset),
+                                                          : p.surfaceInset,
                                                       borderRadius:
-                                                          BorderRadius.circular(
-                                                        999,
-                                                      ),
+                                                          p.borderRadius(999),
+                                                      border: p.isAnime
+                                                          ? Border.all(
+                                                              color: note
+                                                                      .isOverdue
+                                                                  ? RhythmPalette
+                                                                      .evaRed
+                                                                  : RhythmPalette
+                                                                      .evaLine,
+                                                            )
+                                                          : null,
                                                     ),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        Icon(
-                                                          Icons
-                                                              .schedule_rounded,
-                                                          size: 11,
-                                                          color: note.isOverdue
-                                                              ? p.onCoralTint
-                                                              : (note.isDueToday
-                                                                  ? p.onPeachTint
-                                                                  : p.textMuted),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 3,
-                                                        ),
-                                                        Text(
-                                                          dueText,
-                                                          style: TextStyle(
-                                                            fontSize: 11,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: note
-                                                                    .isOverdue
-                                                                ? p.onCoralTint
-                                                                : (note.isDueToday
-                                                                    ? p.onPeachTint
-                                                                    : p.textMuted),
-                                                          ),
-                                                        ),
-                                                      ],
+                                                    child: Text(
+                                                      dueText,
+                                                      style: TextStyle(
+                                                        fontFamily: 'monospace',
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: note.isOverdue
+                                                            ? p.onCoralTint
+                                                            : p.textMuted,
+                                                      ),
                                                     ),
                                                   ),
                                               ],
@@ -858,10 +1060,12 @@ class DashboardScreen extends ConsumerWidget {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    const Icon(
+                                    Icon(
                                       Icons.push_pin_rounded,
                                       size: 18,
-                                      color: RhythmPalette.peach,
+                                      color: p.isAnime
+                                          ? RhythmPalette.evaOrange
+                                          : RhythmPalette.peach,
                                     ),
                                   ],
                                 ),
@@ -873,56 +1077,70 @@ class DashboardScreen extends ConsumerWidget {
                         ],
                       ],
                     ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                 ],
               );
             },
           ),
 
-          // Today's Agenda (Google Calendar)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Today's Agenda",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: p.onCanvas,
-                ),
-              ),
-              InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const CalendarScreen(),
+          // Today's Agenda / Schedule Log
+          Container(
+            padding: EdgeInsets.only(bottom: p.isAnime ? 6 : 0),
+            decoration: p.isAnime
+                ? const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: RhythmPalette.evaLine),
                     ),
-                  );
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: p.skyTint,
-                    borderRadius: BorderRadius.circular(999),
-                    border: p.isAnime
-                        ? Border.all(color: p.inkOutline, width: 1.2)
-                        : null,
-                  ),
-                  child: Text(
-                    'Google Calendar →',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: p.onSkyTint,
-                    ),
+                  )
+                : null,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  p.isAnime ? 'Schedule Log' : "Today's Agenda",
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: p.onCanvas,
                   ),
                 ),
-              ),
-            ],
+                InkWell(
+                  borderRadius: p.borderRadius(999),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CalendarScreen(),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: p.skyTint,
+                      borderRadius: p.borderRadius(999),
+                      border: p.isAnime
+                          ? Border.all(
+                              color: RhythmPalette.evaOrange
+                                  .withValues(alpha: 0.7),
+                              width: 1.5,
+                            )
+                          : null,
+                    ),
+                    child: Text(
+                      'Google Calendar',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: p.onSkyTint,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           calendarAsync.when(
             loading: () => const Padding(
@@ -958,7 +1176,8 @@ class DashboardScreen extends ConsumerWidget {
               if (todayEvents.isEmpty) {
                 return _EmptyAgendaCard(
                   palette: p,
-                  text: 'No scheduled events today. Tap to view timeline or add one!',
+                  text:
+                      'No scheduled events today. Tap to view timeline or add one!',
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -980,7 +1199,9 @@ class DashboardScreen extends ConsumerWidget {
                   todayEvents.length.clamp(0, 4),
                   (index) {
                     final event = todayEvents[index];
-                    final barColor = barColors[index % barColors.length];
+                    final barColor = p.isAnime
+                        ? RhythmPalette.evaOrange
+                        : barColors[index % barColors.length];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: RhythmCard(
@@ -997,10 +1218,19 @@ class DashboardScreen extends ConsumerWidget {
                           child: Row(
                             children: [
                               Container(
-                                width: 5,
+                                width: 6,
                                 decoration: BoxDecoration(
                                   color: barColor,
-                                  borderRadius: BorderRadius.circular(999),
+                                  borderRadius: p.borderRadius(999),
+                                  boxShadow: p.isAnime
+                                      ? [
+                                          BoxShadow(
+                                            color: RhythmPalette.evaOrange
+                                                .withValues(alpha: 0.6),
+                                            blurRadius: 8,
+                                          ),
+                                        ]
+                                      : null,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -1011,12 +1241,10 @@ class DashboardScreen extends ConsumerWidget {
                                     Text(
                                       event.formattedTimeRange,
                                       style: TextStyle(
+                                        fontFamily: 'monospace',
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
                                         color: p.textMuted,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -1045,17 +1273,23 @@ class DashboardScreen extends ConsumerWidget {
       ),
     );
   }
+
   (Color, Color) _categoryTint(CategoryModel cat, RhythmPalette p) {
     final lower = cat.name.toLowerCase();
-    if (lower.contains('belanja') || cat.colorHex.contains('34D399')) {
+    if (lower.contains('belanja') ||
+        cat.colorHex.contains('34D399') ||
+        cat.colorHex.contains('5A9987')) {
       return (p.mintTint, p.onMintTint);
     }
     if (lower.contains('ide') ||
         cat.colorHex.contains('FB923C') ||
-        cat.colorHex.contains('FBBF24')) {
+        cat.colorHex.contains('FBBF24') ||
+        cat.colorHex.contains('C49668')) {
       return (p.peachTint, p.onPeachTint);
     }
-    if (lower.contains('penting') || cat.colorHex.contains('F87171')) {
+    if (lower.contains('penting') ||
+        cat.colorHex.contains('F87171') ||
+        cat.colorHex.contains('C27078')) {
       return (p.coralTint, p.onCoralTint);
     }
     return (p.skyTint, p.onSkyTint);
