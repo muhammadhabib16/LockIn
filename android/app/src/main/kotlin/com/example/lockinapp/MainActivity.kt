@@ -29,11 +29,13 @@ class MainActivity : FlutterActivity() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var calendarHelper: CalendarHelper
+    private lateinit var usageAnalyticsHelper: UsageAnalyticsHelper
     private var pendingCalendarPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         calendarHelper = CalendarHelper(this)
+        usageAnalyticsHelper = UsageAnalyticsHelper(this)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -74,6 +76,19 @@ class MainActivity : FlutterActivity() {
                 }
                 "getInstalledApps" -> {
                     loadInstalledAppsAsync(result)
+                }
+                "getScreenTimeAnalytics" -> {
+                    val days = (call.argument<Number>("days"))?.toInt() ?: 1
+                    backgroundExecutor.execute {
+                        try {
+                            val data = usageAnalyticsHelper.getScreenTimeAnalytics(days)
+                            mainHandler.post { result.success(data) }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                result.error("ANALYTICS_ERROR", e.message, null)
+                            }
+                        }
+                    }
                 }
                 else -> {
                     result.notImplemented()

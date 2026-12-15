@@ -18,6 +18,87 @@ class InstalledApp {
   }
 }
 
+class AppUsageItem {
+  const AppUsageItem({
+    required this.packageName,
+    required this.appName,
+    required this.totalMs,
+    required this.launchCount,
+  });
+
+  final String packageName;
+  final String appName;
+  final int totalMs;
+  final int launchCount;
+
+  int get totalMinutes => (totalMs / 60000).round();
+
+  factory AppUsageItem.fromMap(Map<Object?, Object?> map) {
+    return AppUsageItem(
+      packageName: (map['packageName'] as String?) ?? '',
+      appName: (map['appName'] as String?) ?? '',
+      totalMs: ((map['totalMs'] as num?) ?? 0).toInt(),
+      launchCount: ((map['launchCount'] as num?) ?? 0).toInt(),
+    );
+  }
+}
+
+class DailyScreenTimePoint {
+  const DailyScreenTimePoint({
+    required this.dateKey,
+    required this.dayLabel,
+    required this.totalMinutes,
+  });
+
+  final String dateKey;
+  final String dayLabel;
+  final int totalMinutes;
+
+  factory DailyScreenTimePoint.fromMap(Map<Object?, Object?> map) {
+    return DailyScreenTimePoint(
+      dateKey: (map['dateKey'] as String?) ?? '',
+      dayLabel: (map['dayLabel'] as String?) ?? '',
+      totalMinutes: ((map['totalMinutes'] as num?) ?? 0).toInt(),
+    );
+  }
+}
+
+class ScreenTimeAnalyticsData {
+  const ScreenTimeAnalyticsData({
+    required this.hasPermission,
+    required this.totalMs,
+    required this.yesterdayTotalMs,
+    required this.apps,
+    required this.dailyTotals,
+  });
+
+  final bool hasPermission;
+  final int totalMs;
+  final int yesterdayTotalMs;
+  final List<AppUsageItem> apps;
+  final List<DailyScreenTimePoint> dailyTotals;
+
+  int get totalMinutes => (totalMs / 60000).round();
+
+  factory ScreenTimeAnalyticsData.fromMap(Map<Object?, Object?> map) {
+    final rawApps = (map['apps'] as List<Object?>?) ?? const [];
+    final rawDaily = (map['dailyTotals'] as List<Object?>?) ?? const [];
+    return ScreenTimeAnalyticsData(
+      hasPermission: (map['hasPermission'] as bool?) ?? false,
+      totalMs: ((map['totalMs'] as num?) ?? 0).toInt(),
+      yesterdayTotalMs: ((map['yesterdayTotalMs'] as num?) ?? 0).toInt(),
+      apps: rawApps
+          .whereType<Map<Object?, Object?>>()
+          .map(AppUsageItem.fromMap)
+          .toList(growable: false),
+      dailyTotals: rawDaily
+          .whereType<Map<Object?, Object?>>()
+          .map(DailyScreenTimePoint.fromMap)
+          .toList(growable: false),
+    );
+  }
+}
+
 class BlockerBridge {
   const BlockerBridge();
 
@@ -74,6 +155,23 @@ class BlockerBridge {
         .whereType<Map<Object?, Object?>>()
         .map(InstalledApp.fromMap)
         .toList(growable: false);
+  }
+
+  Future<ScreenTimeAnalyticsData> getScreenTimeAnalytics({int days = 1}) async {
+    final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'getScreenTimeAnalytics',
+      {'days': days},
+    );
+    if (raw == null) {
+      return const ScreenTimeAnalyticsData(
+        hasPermission: false,
+        totalMs: 0,
+        yesterdayTotalMs: 0,
+        apps: [],
+        dailyTotals: [],
+      );
+    }
+    return ScreenTimeAnalyticsData.fromMap(raw);
   }
 }
 
