@@ -173,6 +173,31 @@ class BlockerBridge {
     }
     return ScreenTimeAnalyticsData.fromMap(raw);
   }
+
+  Future<bool> hasActivityPermission() async {
+    final result = await _channel.invokeMethod<bool>('hasActivityPermission');
+    return result ?? false;
+  }
+
+  Future<bool> requestActivityPermission() async {
+    final result =
+        await _channel.invokeMethod<bool>('requestActivityPermission');
+    return result ?? false;
+  }
+
+  Future<({int steps, bool hasSensor, bool hasPermission})>
+      getTodaySensorSteps() async {
+    final raw =
+        await _channel.invokeMethod<Map<Object?, Object?>>('getTodaySensorSteps');
+    if (raw == null) {
+      return (steps: 0, hasSensor: false, hasPermission: false);
+    }
+    return (
+      steps: ((raw['steps'] as num?) ?? 0).toInt(),
+      hasSensor: (raw['hasSensor'] as bool?) ?? false,
+      hasPermission: (raw['hasPermission'] as bool?) ?? false,
+    );
+  }
 }
 
 final blockerBridgeProvider = Provider<BlockerBridge>((ref) {

@@ -24,18 +24,22 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL_NAME = "com.bos.productivity/blocker"
         private const val CALENDAR_CHANNEL_NAME = "com.bos.productivity/calendar"
         private const val REQ_CALENDAR_PERMISSIONS = 4201
+        private const val REQ_ACTIVITY_PERMISSION = 4202
     }
 
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var calendarHelper: CalendarHelper
     private lateinit var usageAnalyticsHelper: UsageAnalyticsHelper
+    private lateinit var stepsHelper: StepsHelper
     private var pendingCalendarPermissionResult: MethodChannel.Result? = null
+    private var pendingActivityPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         calendarHelper = CalendarHelper(this)
         usageAnalyticsHelper = UsageAnalyticsHelper(this)
+        stepsHelper = StepsHelper(this)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -87,6 +91,36 @@ class MainActivity : FlutterActivity() {
                             mainHandler.post {
                                 result.error("ANALYTICS_ERROR", e.message, null)
                             }
+                        }
+                    }
+                }
+                "hasActivityPermission" -> {
+                    result.success(stepsHelper.hasActivityPermission())
+                }
+                "requestActivityPermission" -> {
+                    if (stepsHelper.hasActivityPermission()) {
+                        result.success(true)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        pendingActivityPermissionResult = result
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.ACTIVITY_RECOGNITION),
+                            REQ_ACTIVITY_PERMISSION
+                        )
+                    } else {
+                        result.success(true)
+                    }
+                }
+                "getTodaySensorSteps" -> {
+                    stepsHelper.readTodaySteps { steps ->
+                        mainHandler.post {
+                            result.success(
+                                mapOf(
+                                    "steps" to steps,
+                                    "hasSensor" to stepsHelper.hasStepSensor(),
+                                    "hasPermission" to stepsHelper.hasActivityPermission()
+                                )
+                            )
                         }
                     }
                 }
@@ -238,6 +272,11 @@ class MainActivity : FlutterActivity() {
                 grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             pendingCalendarPermissionResult?.success(granted)
             pendingCalendarPermissionResult = null
+        } else if (requestCode == REQ_ACTIVITY_PERMISSION) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            pendingActivityPermissionResult?.success(granted)
+            pendingActivityPermissionResult = null
         }
     }
 
