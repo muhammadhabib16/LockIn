@@ -82,7 +82,12 @@ class OverlayManager(private val context: Context) {
     ) {
         // Jika overlay sudah tampil di layar, cukup perbarui teksnya tanpa lepas-pasang View (mencegah kedip)
         overlayView?.let { existing ->
-            existing.findViewById<TextView>(R.id.tvOverlayBadge)?.text = content.reasonBadge
+            val badgeText = if (content.themeStyle == "anime") {
+                content.reasonBadge.uppercase()
+            } else {
+                content.reasonBadge
+            }
+            existing.findViewById<TextView>(R.id.tvOverlayBadge)?.text = badgeText
             existing.findViewById<TextView>(R.id.tvOverlayTitle)?.text = content.title
             existing.findViewById<TextView>(R.id.tvOverlayMessage)?.text = content.message
             return
@@ -196,7 +201,7 @@ class OverlayManager(private val context: Context) {
         }
 
         val density = context.resources.displayMetrics.density
-        val cornerPx = 18f * density
+        val cornerPx = if (content.themeStyle == "anime") 0f else (14f * density)
         mediaContainer.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
                 outline.setRoundRect(0, 0, v.width, v.height, cornerPx)
@@ -361,28 +366,50 @@ class OverlayManager(private val context: Context) {
     private fun applyOverlayTheme(view: View, themeMode: String, themeStyle: String) {
         val systemDark = (context.resources.configuration.uiMode and
             Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val isDark = when (themeMode) {
+        val isEva = themeStyle == "anime"
+        val isDark = isEva || when (themeMode) {
             "dark" -> true
             "light" -> false
             else -> systemDark
         }
-        val isAnime = themeStyle == "anime"
         val density = context.resources.displayMetrics.density
 
-        val inkColor = if (isDark) Color.parseColor("#3C4456") else Color.parseColor("#3E4556")
-        val subtleBorder = if (isDark) Color.parseColor("#232936") else Color.parseColor("#E2E5EC")
-        val surfaceColor = if (isDark) Color.parseColor("#161B24") else Color.parseColor("#FFFFFF")
-        val insetColor = if (isDark) Color.parseColor("#1E2430") else Color.parseColor("#EBEEF4")
-        val textPrimary = if (isDark) Color.parseColor("#E2E6F0") else Color.parseColor("#1A1E28")
-        val textMuted = if (isDark) Color.parseColor("#8D95A5") else Color.parseColor("#5A6272")
+        val subtleBorder = when {
+            isEva -> Color.parseColor("#D4773B")
+            isDark -> Color.parseColor("#232936")
+            else -> Color.parseColor("#E2E5EC")
+        }
+        val surfaceColor = when {
+            isEva -> Color.parseColor("#111317")
+            isDark -> Color.parseColor("#161B24")
+            else -> Color.parseColor("#FFFFFF")
+        }
+        val insetColor = when {
+            isEva -> Color.parseColor("#181B21")
+            isDark -> Color.parseColor("#1E2430")
+            else -> Color.parseColor("#EBEEF4")
+        }
+        val textPrimary = when {
+            isEva -> Color.parseColor("#EFE4D4")
+            isDark -> Color.parseColor("#E2E6F0")
+            else -> Color.parseColor("#1A1E28")
+        }
+        val textMuted = when {
+            isEva -> Color.parseColor("#B5A08B")
+            isDark -> Color.parseColor("#8D95A5")
+            else -> Color.parseColor("#5A6272")
+        }
 
         val root = view.findViewById<FrameLayout>(R.id.overlayRoot)
         val mascotFrame = view.findViewById<FrameLayout>(R.id.mascotBadgeFrame)
         val ivMascot = view.findViewById<ImageView>(R.id.ivChibiMascot)
         val card = view.findViewById<LinearLayout>(R.id.overlayCard)
+        val tvHazardBar = view.findViewById<TextView>(R.id.tvEvaHazardBar)
         val mediaContainer = view.findViewById<FrameLayout>(R.id.mediaContainer)
+        val tvEmergencyStamp = view.findViewById<TextView>(R.id.tvEvaEmergencyStamp)
         val btnToggleMute = view.findViewById<TextView>(R.id.btnToggleMute)
         val reminderBubble = view.findViewById<LinearLayout>(R.id.reminderBubbleContainer)
+        val tvRefusedStamp = view.findViewById<TextView>(R.id.tvEvaRefusedStamp)
         val tvTitle = view.findViewById<TextView>(R.id.tvOverlayTitle)
         val tvMessage = view.findViewById<TextView>(R.id.tvOverlayMessage)
         val tvBadge = view.findViewById<TextView>(R.id.tvOverlayBadge)
@@ -392,140 +419,191 @@ class OverlayManager(private val context: Context) {
         val btnGoHome = view.findViewById<Button>(R.id.btnGoHome)
         val btnOpenLockIn = view.findViewById<Button>(R.id.btnOpenLockIn)
 
-        // Backdrop lembut
+        // Backdrop
         root.setBackgroundColor(
-            if (isDark) Color.parseColor("#D90F172A") else Color.parseColor("#A60F172A")
+            when {
+                isEva -> Color.parseColor("#EB08090B")
+                isDark -> Color.parseColor("#D9090C11")
+                else -> Color.parseColor("#A6090C11")
+            }
         )
 
-        // Peeking Chibi Mascot saat Anime Mode aktif
-        if (isAnime) {
+        // Floating Octagonal Evangelion A.T. Field Emblem saat Evangelion HUD aktif
+        if (isEva) {
             mascotFrame.visibility = View.VISIBLE
-            mascotFrame.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(surfaceColor)
-                setStroke((2.2f * density).toInt(), inkColor)
+            mascotFrame.background = null
+            ivMascot.setImageResource(R.drawable.ic_eva_at_field)
+            ivMascot.clipToOutline = false
+            tvHazardBar.visibility = View.VISIBLE
+            tvHazardBar.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#261211"))
+                setStroke((1.2f * density).toInt(), Color.parseColor("#C95B55"))
             }
-            ivMascot.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, outline: Outline) {
-                    outline.setOval(0, 0, v.width, v.height)
-                }
+            tvEmergencyStamp.visibility = View.VISIBLE
+            tvEmergencyStamp.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#EB08090B"))
+                setStroke((1.5f * density).toInt(), Color.parseColor("#C95B55"))
             }
-            ivMascot.clipToOutline = true
             card.setPadding(
-                (20 * density).toInt(),
-                (34 * density).toInt(),
-                (20 * density).toInt(),
-                (20 * density).toInt()
+                (16 * density).toInt(),
+                (38 * density).toInt(),
+                (16 * density).toInt(),
+                (16 * density).toInt()
             )
         } else {
             mascotFrame.visibility = View.GONE
+            tvHazardBar.visibility = View.GONE
+            tvEmergencyStamp.visibility = View.GONE
             card.setPadding(
-                (20 * density).toInt(),
-                (20 * density).toInt(),
-                (20 * density).toInt(),
-                (20 * density).toInt()
+                (18 * density).toInt(),
+                (18 * density).toInt(),
+                (18 * density).toInt(),
+                (18 * density).toInt()
             )
         }
 
-        // Kartu utama (28dp rounded corners)
+        // Kartu utama: 0dp tajam NERV Orange di Evangelion vs 22dp lembut di Casual
         card.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 28f * density
+            cornerRadius = if (isEva) 0f else (22f * density)
             setColor(surfaceColor)
             setStroke(
-                ((if (isAnime) 2.2f else 1f) * density).toInt(),
-                if (isAnime) inkColor else subtleBorder
+                ((if (isEva) 2f else 1f) * density).toInt(),
+                subtleBorder
             )
         }
 
         // Media frame & tombol mute
         mediaContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 18f * density
+            cornerRadius = if (isEva) 0f else (14f * density)
             setColor(insetColor)
-            if (isAnime) {
-                setStroke((2f * density).toInt(), inkColor)
+            if (isEva) {
+                setStroke((1.5f * density).toInt(), Color.parseColor("#D4773B"))
             }
         }
         btnToggleMute.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor("#E6FFFFFF"))
-            if (isAnime) {
-                setStroke((1.5f * density).toInt(), Color.parseColor("#2D3248"))
+            shape = if (isEva) GradientDrawable.RECTANGLE else GradientDrawable.OVAL
+            setColor(if (isEva) Color.parseColor("#F2111317") else Color.parseColor("#E6FFFFFF"))
+            if (isEva) {
+                setStroke((1.5f * density).toInt(), Color.parseColor("#D4773B"))
             }
         }
 
-        // Speech Bubble di Anime Mode vs Clean Text di Casual Mode
-        if (isAnime) {
-            val bubblePadH = (16 * density).toInt()
-            val bubblePadV = (12 * density).toInt()
-            reminderBubble.setPadding(bubblePadH, bubblePadV, bubblePadH, bubblePadV)
+        // Tactical Alert Panel (Evangelion) vs Clean Text (Casual)
+        if (isEva) {
+            val padH = (14 * density).toInt()
+            val padV = (12 * density).toInt()
+            reminderBubble.setPadding(padH, padV, padH, padV)
             reminderBubble.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 18f * density
-                setColor(
-                    if (isDark) Color.parseColor("#500724") else Color.parseColor("#FCE7F3")
-                )
-                setStroke((2f * density).toInt(), inkColor)
+                cornerRadius = 0f
+                setColor(Color.parseColor("#24170E"))
+                setStroke((1.8f * density).toInt(), Color.parseColor("#D4773B"))
             }
-            val onSakura =
-                if (isDark) Color.parseColor("#F9A8D4") else Color.parseColor("#9D174D")
-            tvTitle.setTextColor(onSakura)
-            tvMessage.setTextColor(onSakura)
+            tvRefusedStamp.visibility = View.VISIBLE
+            tvRefusedStamp.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#261211"))
+                setStroke((1f * density).toInt(), Color.parseColor("#C95B55"))
+            }
+            tvTitle.typeface = android.graphics.Typeface.SERIF
+            tvTitle.setTextColor(Color.parseColor("#E09B6B"))
+            tvMessage.setTextColor(Color.parseColor("#EFE4D4"))
         } else {
             reminderBubble.setPadding(0, 0, 0, 0)
             reminderBubble.background = null
+            tvRefusedStamp.visibility = View.GONE
+            tvTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
             tvTitle.setTextColor(textPrimary)
             tvMessage.setTextColor(textMuted)
         }
 
-        // Cooldown Peach Pill Badge
+        // Cooldown Badge: Crimson Tactical Stamp (Evangelion) vs Peach Pill (Casual)
         tvBadge.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f * density
-            setColor(if (isDark) Color.parseColor("#431407") else Color.parseColor("#FFEDD5"))
-            if (isAnime) {
-                setStroke((2f * density).toInt(), inkColor)
+            cornerRadius = if (isEva) 0f else (999f * density)
+            setColor(
+                when {
+                    isEva -> Color.parseColor("#261211")
+                    isDark -> Color.parseColor("#2A2016")
+                    else -> Color.parseColor("#F5ECE3")
+                }
+            )
+            if (isEva) {
+                setStroke((1.5f * density).toInt(), Color.parseColor("#C95B55"))
             }
         }
         tvBadge.setTextColor(
-            if (isDark) Color.parseColor("#FDBA74") else Color.parseColor("#9A3412")
+            when {
+                isEva -> Color.parseColor("#DC8B86")
+                isDark -> Color.parseColor("#D8B088")
+                else -> Color.parseColor("#6B421A")
+            }
         )
+        tvBadge.typeface = if (isEva) {
+            android.graphics.Typeface.MONOSPACE
+        } else {
+            android.graphics.Typeface.DEFAULT_BOLD
+        }
+        if (isEva) {
+            tvBadge.text = tvBadge.text.toString().uppercase()
+        }
 
-        // Pinned Priority Tasks Box
+        // Pinned Priority Tasks / Directives Box
         pinnedContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 18f * density
+            cornerRadius = if (isEva) 0f else (16f * density)
             setColor(insetColor)
-            if (isAnime) {
-                setStroke((2f * density).toInt(), inkColor)
+            if (isEva) {
+                setStroke((1.5f * density).toInt(), Color.parseColor("#523624"))
             }
         }
-        tvPinnedHeader.setTextColor(textMuted)
+        tvPinnedHeader.text = if (isEva) "|| PRIORITY DIRECTIVES ||" else "Pinned Priority Tasks"
+        tvPinnedHeader.typeface = if (isEva) {
+            android.graphics.Typeface.MONOSPACE
+        } else {
+            android.graphics.Typeface.DEFAULT_BOLD
+        }
+        tvPinnedHeader.setTextColor(if (isEva) Color.parseColor("#D4773B") else textMuted)
         tvPinnedTasks.setTextColor(textPrimary)
 
-        // Primary CTA Button (Full-width Mint Pill)
+        // Primary CTA Button: NERV Orange (Evangelion) vs Sage Mint #5A9987 (Casual)
         btnGoHome.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f * density
-            setColor(Color.parseColor("#34D399"))
-            if (isAnime) {
-                setStroke((2.2f * density).toInt(), Color.parseColor("#2D3248"))
+            cornerRadius = if (isEva) 0f else (999f * density)
+            setColor(if (isEva) Color.parseColor("#D4773B") else Color.parseColor("#5A9987"))
+            if (isEva) {
+                setStroke((1.2f * density).toInt(), Color.parseColor("#E09B6B"))
             }
         }
-        btnGoHome.setTextColor(Color.parseColor("#022C22"))
+        btnGoHome.setTextColor(
+            if (isEva) Color.parseColor("#120903") else Color.parseColor("#071D17")
+        )
 
-        // Secondary Shortcut Button (Open LockIn)
+        // Secondary Shortcut Button (Buka LockIn)
         btnOpenLockIn.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f * density
-            setColor(if (isDark) Color.parseColor("#1E1B4B") else Color.parseColor("#E0E7FF"))
-            if (isAnime) {
-                setStroke((2f * density).toInt(), inkColor)
+            cornerRadius = if (isEva) 0f else (999f * density)
+            setColor(
+                when {
+                    isEva -> Color.parseColor("#24170E")
+                    isDark -> Color.parseColor("#1A2233")
+                    else -> Color.parseColor("#E7ECF5")
+                }
+            )
+            if (isEva) {
+                setStroke((1.4f * density).toInt(), Color.parseColor("#D4773B"))
             }
         }
         btnOpenLockIn.setTextColor(
-            if (isDark) Color.parseColor("#C7D2FE") else Color.parseColor("#3730A3")
+            when {
+                isEva -> Color.parseColor("#E09B6B")
+                isDark -> Color.parseColor("#A8BCE0")
+                else -> Color.parseColor("#2A3F66")
+            }
         )
     }
 

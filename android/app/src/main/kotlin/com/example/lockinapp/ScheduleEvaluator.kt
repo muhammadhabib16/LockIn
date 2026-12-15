@@ -198,17 +198,21 @@ class ScheduleEvaluator(context: Context) {
     fun buildPopupContent(reasonBadge: String): PopupContent {
         val title = prefs.getString(KEY_POPUP_TITLE, null)
             ?.takeIf { it.isNotBlank() }
-            ?: "Take a Breather! 🌿"
+            ?: "Take a Breather!"
+        val themeStyle = prefs.getString(KEY_THEME_STYLE, "casual") ?: "casual"
         val message = prefs.getString(KEY_POPUP_MESSAGE, null)
             ?.takeIf { it.isNotBlank() }
-            ?: "Time's up for scrolling. Let's get back to your rhythm."
+            ?: if (themeStyle == "anime") {
+                "\"Pattern Orange detected on social feed. Returning to mission.\""
+            } else {
+                "Time's up for scrolling. Let's get back to your rhythm."
+            }
         val mediaType = prefs.getString(KEY_POPUP_MEDIA_TYPE, "NONE") ?: "NONE"
         val mediaPath = prefs.getString(KEY_POPUP_MEDIA_PATH, "") ?: ""
         val videoMuted = prefs.getBoolean(KEY_POPUP_VIDEO_MUTED, true)
         val showPinned = prefs.getBoolean(KEY_SHOW_PINNED_TASKS, true)
         val pinnedTasks = if (showPinned) getPinnedTasks() else emptyList()
-        val themeMode = prefs.getString(KEY_THEME_MODE, "light") ?: "light"
-        val themeStyle = prefs.getString(KEY_THEME_STYLE, "casual") ?: "casual"
+        val themeMode = prefs.getString(KEY_THEME_MODE, "dark") ?: "dark"
 
         return PopupContent(
             reasonBadge = reasonBadge,
