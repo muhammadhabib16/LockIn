@@ -10,6 +10,7 @@ import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 import 'package:path/path.dart' as p_path;
 
 class BlockerSettingsScreen extends ConsumerStatefulWidget {
@@ -67,20 +68,11 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
             children: [
               // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'App Blocker',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: p.onCanvas,
-                      letterSpacing: -0.25,
-                    ),
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(999),
+              if (p.isAnime)
+                EvaTacticalHeader(
+                  telemetryPrefix: 'A.T. FIELD // 絶対恐怖領域',
+                  title: 'App Blocker',
+                  trailing: InkWell(
                     onTap: () {
                       if (!config.isBlockerActive && !isServiceReady) {
                         Navigator.of(context).push(
@@ -94,38 +86,102 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
+                        horizontal: 10,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: !config.isBlockerActive
-                            ? p.surfaceInset
-                            : (isServiceReady ? p.mintTint : p.coralTint),
-                        borderRadius: BorderRadius.circular(999),
-                        border: p.isAnime
-                            ? Border.all(color: p.inkOutline, width: 1.5)
-                            : null,
+                            ? RhythmPalette.evaInset
+                            : (isServiceReady
+                                ? RhythmPalette.evaGreenTint
+                                : RhythmPalette.evaRedTint),
+                        border: Border.all(
+                          color: !config.isBlockerActive
+                              ? RhythmPalette.evaLine
+                              : (isServiceReady
+                                  ? RhythmPalette.evaGreen
+                                  : RhythmPalette.evaRed),
+                          width: 1.5,
+                        ),
                       ),
                       child: Text(
                         !config.isBlockerActive
-                            ? 'Paused'
+                            ? 'STANDBY'
                             : (isServiceReady
-                                ? 'Active'
-                                : 'Needs Permission'),
+                                ? 'ACTIVE / 稼働中'
+                                : 'SETUP REQ'),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: !config.isBlockerActive
-                              ? p.textMuted
+                              ? RhythmPalette.evaMuted
                               : (isServiceReady
-                                  ? p.onMintTint
-                                  : p.onCoralTint),
+                                  ? RhythmPalette.onEvaGreenTint
+                                  : RhythmPalette.onEvaRedTint),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'App Blocker',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: p.onCanvas,
+                        letterSpacing: -0.25,
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () {
+                        if (!config.isBlockerActive && !isServiceReady) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const PermissionOnboardingScreen(),
+                            ),
+                          );
+                          return;
+                        }
+                        controller.toggleBlockerActive(!config.isBlockerActive);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: !config.isBlockerActive
+                              ? p.surfaceInset
+                              : (isServiceReady ? p.mintTint : p.coralTint),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          !config.isBlockerActive
+                              ? 'Paused'
+                              : (isServiceReady
+                                  ? 'Active'
+                                  : 'Needs Permission'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: !config.isBlockerActive
+                                ? p.textMuted
+                                : (isServiceReady
+                                    ? p.onMintTint
+                                    : p.onCoralTint),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 14),
 
               if (!isServiceReady) ...[
@@ -190,13 +246,14 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                 const SizedBox(height: 16),
               ],
 
-              // Section 1: Monitored Apps
+              // Section 1: Monitored Apps / Monitored Targets
               Text(
-                'Monitored Apps',
+                p.isAnime ? '|| MONITORED TARGETS ||' : 'Monitored Apps',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontFamily: p.isAnime ? 'monospace' : null,
+                  fontSize: p.isAnime ? 13 : 15,
                   fontWeight: FontWeight.w700,
-                  color: p.onCanvas,
+                  color: p.isAnime ? RhythmPalette.evaOrange : p.onCanvas,
                 ),
               ),
               const SizedBox(height: 10),
@@ -225,10 +282,10 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                                   height: 48,
                                   decoration: BoxDecoration(
                                     color: bg,
-                                    borderRadius: BorderRadius.circular(16),
+                                    borderRadius: p.borderRadius(14),
                                     border: p.isAnime
                                         ? Border.all(
-                                            color: p.inkOutline,
+                                            color: fg,
                                             width: 1.5,
                                           )
                                         : null,
@@ -268,8 +325,10 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                           children: [
                             CustomPaint(
                               painter: _DashedRectPainter(
-                                color: p.isAnime ? p.inkOutline : p.textMuted,
-                                radius: 16,
+                                color: p.isAnime
+                                    ? RhythmPalette.evaOrange
+                                    : p.textMuted,
+                                radius: p.radius(14),
                               ),
                               child: Container(
                                 width: 48,
@@ -277,7 +336,9 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                                 alignment: Alignment.center,
                                 child: Icon(
                                   Icons.add_rounded,
-                                  color: p.textMuted,
+                                  color: p.isAnime
+                                      ? RhythmPalette.evaOrange
+                                      : p.textMuted,
                                 ),
                               ),
                             ),
@@ -302,6 +363,7 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
               // Section 2: Limits & Cooldown Card
               RhythmCard(
                 palette: p,
+                evaBorderColor: RhythmPalette.evaOrange,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -403,8 +465,10 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Switch(
+                        EvaAdaptiveSwitch(
                           value: config.syncBlockAcrossApps,
+                          palette: p,
+                          activeEvaColor: RhythmPalette.evaGreen,
                           onChanged: controller.toggleSyncBlockAcrossApps,
                         ),
                       ],
@@ -474,43 +538,60 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                     const SizedBox(height: 12),
 
                     // Pick Media Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () =>
-                            _showMediaPickerOptions(context, config, controller, p),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: p.periwinkleTint,
-                            borderRadius: BorderRadius.circular(999),
-                            border: p.isAnime
-                                ? Border.all(color: p.inkOutline, width: 1.5)
-                                : null,
+                    if (p.isAnime)
+                      EvaChamferButton(
+                        label: 'Pick Image / GIF / Video',
+                        icon: Icons.perm_media_rounded,
+                        expanded: true,
+                        fillColor: RhythmPalette.evaOrangeTint,
+                        textColor: RhythmPalette.onEvaOrangeTint,
+                        borderColor: RhythmPalette.evaOrange,
+                        onTap: () => _showMediaPickerOptions(
+                          context,
+                          config,
+                          controller,
+                          p,
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => _showMediaPickerOptions(
+                            context,
+                            config,
+                            controller,
+                            p,
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.perm_media_rounded,
-                                size: 18,
-                                color: p.onPeriwinkleTint,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Pick Image / GIF / Video',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: p.periwinkleTint,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.perm_media_rounded,
+                                  size: 18,
                                   color: p.onPeriwinkleTint,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Pick Image / GIF / Video',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.onPeriwinkleTint,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     const SizedBox(height: 14),
 
                     Text(
@@ -565,8 +646,10 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                             ),
                           ),
                         ),
-                        Switch(
+                        EvaAdaptiveSwitch(
                           value: config.showPinnedTasksOnPopup,
+                          palette: p,
+                          activeEvaColor: RhythmPalette.evaGreen,
                           onChanged: controller.toggleShowPinnedTasks,
                         ),
                       ],
@@ -581,15 +664,16 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Focus Schedules',
+                    p.isAnime ? '|| FOCUS SCHEDULES ||' : 'Focus Schedules',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontFamily: p.isAnime ? 'monospace' : null,
+                      fontSize: p.isAnime ? 13 : 15,
                       fontWeight: FontWeight.w700,
-                      color: p.onCanvas,
+                      color: p.isAnime ? RhythmPalette.evaOrange : p.onCanvas,
                     ),
                   ),
                   InkWell(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: p.borderRadius(999),
                     onTap: () => _showAddScheduleDialog(context, controller),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -598,9 +682,9 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: p.periwinkleTint,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: p.borderRadius(999),
                         border: p.isAnime
-                            ? Border.all(color: p.inkOutline, width: 1.4)
+                            ? Border.all(color: RhythmPalette.evaOrange)
                             : null,
                       ),
                       child: Row(
@@ -641,6 +725,9 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: RhythmCard(
                       palette: p,
+                      evaLeftAccent: schedule.enabled
+                          ? RhythmPalette.evaGreen
+                          : RhythmPalette.evaLine,
                       child: Row(
                         children: [
                           Expanded(
@@ -669,8 +756,10 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                               ],
                             ),
                           ),
-                          Switch(
+                          EvaAdaptiveSwitch(
                             value: schedule.enabled,
+                            palette: p,
+                            activeEvaColor: RhythmPalette.evaGreen,
                             onChanged: (v) =>
                                 controller.toggleSchedule(schedule.id, v),
                           ),

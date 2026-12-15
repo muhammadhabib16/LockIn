@@ -5,6 +5,7 @@ import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/widgets/circular_timer.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class PomodoroScreen extends ConsumerWidget {
   const PomodoroScreen({super.key});
@@ -34,15 +35,20 @@ class PomodoroScreen extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-            // Top Mode Selector + Gentle Blocker Badge
+            // Top Mode Selector + Side-by-Side Status & Linked Task Chips
             Column(
               children: [
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: p.surfaceContainer,
-                    borderRadius: BorderRadius.circular(999),
-                    border: p.cardBorder,
+                    borderRadius: p.borderRadius(999),
+                    border: p.isAnime
+                        ? Border.all(
+                            color: RhythmPalette.evaOrange,
+                            width: 1.5,
+                          )
+                        : p.cardBorder,
                     boxShadow: p.cardShadow,
                   ),
                   child: Row(
@@ -54,14 +60,14 @@ class PomodoroScreen extends ConsumerWidget {
                         onTap: () => notifier.selectPhase(PomodoroPhase.focus),
                       ),
                       _ModeTabButton(
-                        label: 'Short (${pomodoro.shortBreakMinutes}m)',
+                        label: 'Short Break',
                         selected: pomodoro.phase == PomodoroPhase.shortBreak,
                         palette: p,
                         onTap: () =>
                             notifier.selectPhase(PomodoroPhase.shortBreak),
                       ),
                       _ModeTabButton(
-                        label: 'Long (${pomodoro.longBreakMinutes}m)',
+                        label: 'Long Break',
                         selected: pomodoro.phase == PomodoroPhase.longBreak,
                         palette: p,
                         onTap: () =>
@@ -70,62 +76,306 @@ class PomodoroScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: p.isAnime ? p.sakuraTint : p.coralTint,
-                    borderRadius: BorderRadius.circular(999),
-                    border: p.isAnime
-                        ? Border.all(color: p.inkOutline, width: 1.5)
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        pomodoro.isStrictBlockActive
-                            ? Icons.lock_rounded
-                            : Icons.lock_outline_rounded,
-                        size: 15,
-                        color: p.isAnime ? p.onSakuraTint : p.onCoralTint,
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    // Badge 1: Apps Locked / SEALED / 封印
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        pomodoro.phase == PomodoroPhase.focus
-                            ? 'Social Media Paused While Focusing'
-                            : 'Break Time • Blocker Relaxed',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: p.isAnime ? p.onSakuraTint : p.onCoralTint,
+                      decoration: BoxDecoration(
+                        color: p.coralTint,
+                        borderRadius: p.borderRadius(999),
+                        border: p.isAnime
+                            ? Border.all(
+                                color: RhythmPalette.evaRed,
+                                width: 1.5,
+                              )
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            pomodoro.phase == PomodoroPhase.focus
+                                ? Icons.lock_rounded
+                                : Icons.lock_open_rounded,
+                            size: 14,
+                            color: p.onCoralTint,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            p.isAnime
+                                ? (pomodoro.phase == PomodoroPhase.focus
+                                    ? 'SEALED / 封印'
+                                    : 'UNSEALED')
+                                : (pomodoro.phase == PomodoroPhase.focus
+                                    ? 'Apps Locked'
+                                    : 'Break Relaxed'),
+                            style: TextStyle(
+                              fontFamily: p.isAnime ? 'monospace' : null,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.onCoralTint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Badge 2: Linked Focus Task / Tag Chip
+                    InkWell(
+                      borderRadius: p.borderRadius(999),
+                      onTap: () => _showEditTagDialog(context, ref, pomodoro),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.skyTint,
+                          borderRadius: p.borderRadius(999),
+                          border: p.isAnime
+                              ? Border.all(
+                                  color: RhythmPalette.evaOrange,
+                                  width: 1.5,
+                                )
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.task_alt_rounded,
+                              size: 14,
+                              color: p.onSkyTint,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              pomodoro.sessionLabel.isEmpty
+                                  ? 'Deep Focus'
+                                  : pomodoro.sessionLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: p.onSkyTint,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-
-            // Center Focal Point
-            CircularTimer(
-              progress: pomodoro.progress,
-              timeText: pomodoro.formattedRemaining,
-              tagText: pomodoro.sessionLabel,
-              palette: p,
-              onTapTag: () => _showEditTagDialog(context, ref, pomodoro),
-              onTapTime: pomodoro.isRunning
-                  ? null
-                  : () => _showSettingsAndHistorySheet(
+                    ),
+                    // Compact Tune Icon Pill (opens Customize Timer & History)
+                    InkWell(
+                      borderRadius: p.borderRadius(999),
+                      onTap: () => _showSettingsAndHistorySheet(
                         context,
                         ref,
                         pomodoro,
                         p,
                       ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surfaceContainer,
+                          borderRadius: p.borderRadius(999),
+                          border: p.cardBorder,
+                        ),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          size: 15,
+                          color: p.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (p.isAnime) ...[
+                  const SizedBox(height: 10),
+                  // MAGI Emblem Study Strip (pomodoro_anime_theme)
+                  RhythmCard(
+                    palette: p,
+                    evaBorderColor: RhythmPalette.evaOrange,
+                    evaLeftAccent: RhythmPalette.evaOrange,
+                    padding: const EdgeInsets.all(10),
+                    child: const Row(
+                      children: [
+                        EvaTacticalEmblem(size: 42),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '活動限界まで // ACTIVE TIME REMAINING',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: RhythmPalette.evaOrange,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'MAIN ENERGY SUPPLY: INTERNAL BATTERY',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: RhythmPalette.evaOnCanvas,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
 
-            // Controls & Bottom Summary
+            const SizedBox(height: 12),
+
+            // Center Focal Point: Chronograph / NERV Internal Battery Ring
+            CircularTimer(
+              progress: pomodoro.progress,
+              timeText: pomodoro.formattedRemaining,
+              isRunning: pomodoro.isRunning,
+              palette: p,
+              onAdjustMinutes: notifier.adjustMinutes,
+              onTapTime: () => _showSettingsAndHistorySheet(
+                context,
+                ref,
+                pomodoro,
+                p,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Focus Ambience / Tactical Audio Feed Card
+            RhythmCard(
+              palette: p,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.graphic_eq_rounded,
+                            size: 17,
+                            color: p.isAnime
+                                ? RhythmPalette.evaOrange
+                                : RhythmPalette.mint,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            p.isAnime ? 'Audio Feed' : 'Focus Ambience',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: p.onCanvas,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        _ambienceStatusLabel(pomodoro.ambience, p.isAnime),
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: p.isAnime
+                              ? RhythmPalette.evaGreen
+                              : p.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (final opt in const [
+                        ('rain', 'Rain', Icons.water_drop_outlined),
+                        ('lofi', 'Lo-Fi', Icons.headphones_rounded),
+                        ('noise', 'Noise', Icons.waves_rounded),
+                        ('mute', 'Mute', Icons.volume_off_outlined),
+                      ]) ...[
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: p.borderRadius(14),
+                            onTap: () => notifier.setAmbience(opt.$1),
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              decoration: BoxDecoration(
+                                color: pomodoro.ambience == opt.$1
+                                    ? (p.isAnime
+                                        ? RhythmPalette.evaOrangeTint
+                                        : p.mintTint)
+                                    : p.surfaceInset,
+                                borderRadius: p.borderRadius(14),
+                                border: p.isAnime
+                                    ? Border.all(
+                                        color: pomodoro.ambience == opt.$1
+                                            ? RhythmPalette.evaOrange
+                                            : RhythmPalette.evaLine,
+                                        width: 1.4,
+                                      )
+                                    : null,
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    opt.$3,
+                                    size: 16,
+                                    color: pomodoro.ambience == opt.$1
+                                        ? (p.isAnime
+                                            ? RhythmPalette.onEvaOrangeTint
+                                            : p.onMintTint)
+                                        : p.textMuted,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    opt.$2,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: pomodoro.ambience == opt.$1
+                                          ? (p.isAnime
+                                              ? RhythmPalette.onEvaOrangeTint
+                                              : p.onMintTint)
+                                          : p.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Controls & 4-Dot / 4-LED Cycle Tracker
             Column(
               children: [
                 Row(
@@ -137,71 +387,114 @@ class PomodoroScreen extends ConsumerWidget {
                       palette: p,
                       onTap: notifier.reset,
                     ),
-                    const SizedBox(width: 20),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap:
-                          pomodoro.isRunning ? notifier.pause : notifier.start,
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 156),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 28,
-                          vertical: 14,
+                    const SizedBox(width: 18),
+                    if (p.isAnime)
+                      SizedBox(
+                        width: 152,
+                        child: EvaChamferButton(
+                          label: pomodoro.isRunning ? 'Pause' : 'Engage',
+                          icon: pomodoro.isRunning
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          expanded: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          onTap: pomodoro.isRunning
+                              ? notifier.pause
+                              : notifier.start,
                         ),
-                        decoration: BoxDecoration(
-                          color: RhythmPalette.periwinkle,
-                          borderRadius: BorderRadius.circular(999),
-                          border: p.isAnime
-                              ? Border.all(color: p.inkOutline, width: 2)
-                              : null,
-                          boxShadow: p.cardShadow,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              pomodoro.isRunning
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: RhythmPalette.onPeriwinkle,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              pomodoro.isRunning ? 'Pause' : 'Start Focus',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
+                      )
+                    else
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: pomodoro.isRunning
+                            ? notifier.pause
+                            : notifier.start,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 148),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 26,
+                            vertical: 13,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RhythmPalette.periwinkle,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                pomodoro.isRunning
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
                                 color: RhythmPalette.onPeriwinkle,
+                                size: 20,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Text(
+                                pomodoro.isRunning ? 'Pause' : 'Resume',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: RhythmPalette.onPeriwinkle,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 20),
+                    const SizedBox(width: 18),
                     _RoundControlButton(
-                      icon: Icons.tune_rounded,
-                      tooltip: 'Customize timer & history',
+                      icon: Icons.skip_next_rounded,
+                      tooltip: 'Skip to next session',
                       palette: p,
-                      onTap: () => _showSettingsAndHistorySheet(
-                        context,
-                        ref,
-                        pomodoro,
-                        p,
-                      ),
+                      onTap: notifier.skipPhase,
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'Session $cycleInSet of 4 • $todayFocusMins mins focused today ✨',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: p.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (int i = 1; i <= 4; i++)
+                      Container(
+                        margin: const EdgeInsets.only(right: 5),
+                        width: p.isAnime ? 12 : 8,
+                        height: p.isAnime ? 10 : 8,
+                        decoration: BoxDecoration(
+                          shape: p.isAnime
+                              ? BoxShape.rectangle
+                              : BoxShape.circle,
+                          color: i < cycleInSet
+                              ? (p.isAnime
+                                  ? RhythmPalette.evaGreen
+                                  : RhythmPalette.mint)
+                              : (i == cycleInSet
+                                  ? (p.isAnime
+                                      ? RhythmPalette.evaOrange
+                                      : RhythmPalette.periwinkle)
+                                  : p.surfaceInset),
+                          border: Border.all(
+                            color: i == cycleInSet && p.isAnime
+                                ? RhythmPalette.onEvaOrangeTint
+                                : p.borderSubtle,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      p.isAnime
+                          ? 'SESSION $cycleInSet/4 • ${todayFocusMins}M'
+                          : 'Session $cycleInSet of 4 • ${todayFocusMins}m today',
+                      style: TextStyle(
+                        fontFamily: p.isAnime ? 'monospace' : null,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: p.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -212,6 +505,16 @@ class PomodoroScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  String _ambienceStatusLabel(String ambience, bool isEva) {
+    final name = switch (ambience) {
+      'rain' => 'Night Rain',
+      'lofi' => 'Lo-Fi Study',
+      'noise' => 'Brown Noise',
+      _ => 'Muted',
+    };
+    return isEva ? '[ ${name.toUpperCase()} ]' : name;
   }
 
   Future<void> _showEditTagDialog(
@@ -597,18 +900,29 @@ class _ModeTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEva = palette.isAnime;
+    final activeBg =
+        isEva ? RhythmPalette.evaOrange : RhythmPalette.periwinkle;
+    final activeFg =
+        isEva ? RhythmPalette.onEvaOrange : RhythmPalette.onPeriwinkle;
+
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: palette.borderRadius(999),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+          margin: EdgeInsets.symmetric(horizontal: isEva ? 2 : 0),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           decoration: BoxDecoration(
-            color: selected ? RhythmPalette.periwinkle : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: selected && palette.isAnime
-                ? Border.all(color: palette.inkOutline, width: 1.4)
+            color: selected ? activeBg : Colors.transparent,
+            borderRadius: isEva ? null : BorderRadius.circular(999),
+            border: isEva
+                ? Border.all(
+                    color: selected
+                        ? RhythmPalette.onEvaOrangeTint
+                        : RhythmPalette.evaLine.withValues(alpha: 0.6),
+                  )
                 : null,
           ),
           child: Text(
@@ -619,9 +933,7 @@ class _ModeTabButton extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: selected
-                  ? RhythmPalette.onPeriwinkle
-                  : palette.textMuted,
+              color: selected ? activeFg : palette.textMuted,
             ),
           ),
         ),
@@ -645,18 +957,21 @@ class _RoundControlButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEva = palette.isAnime;
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: palette.borderRadius(999),
         onTap: onTap,
         child: Container(
-          width: 48,
-          height: 48,
+          width: isEva ? 44 : 48,
+          height: isEva ? 44 : 48,
           decoration: BoxDecoration(
             color: palette.surfaceContainer,
-            shape: BoxShape.circle,
-            border: palette.cardBorder,
+            shape: isEva ? BoxShape.rectangle : BoxShape.circle,
+            border: isEva
+                ? Border.all(color: RhythmPalette.evaOrange, width: 1.5)
+                : palette.cardBorder,
             boxShadow: palette.cardShadow,
           ),
           child: Icon(icon, color: palette.onCanvas, size: 22),

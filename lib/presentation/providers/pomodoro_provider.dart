@@ -35,6 +35,7 @@ class PomodoroState {
     this.longBreakMinutes = 15,
     this.completedCycles = 0,
     this.sessionLabel = '',
+    this.ambience = 'mute',
   });
 
   final PomodoroPhase phase;
@@ -46,6 +47,7 @@ class PomodoroState {
   final int longBreakMinutes;
   final int completedCycles;
   final String sessionLabel;
+  final String ambience;
 
   int get totalPhaseSeconds {
     return switch (phase) {
@@ -80,6 +82,7 @@ class PomodoroState {
     int? longBreakMinutes,
     int? completedCycles,
     String? sessionLabel,
+    String? ambience,
   }) {
     return PomodoroState(
       phase: phase ?? this.phase,
@@ -91,6 +94,7 @@ class PomodoroState {
       longBreakMinutes: longBreakMinutes ?? this.longBreakMinutes,
       completedCycles: completedCycles ?? this.completedCycles,
       sessionLabel: sessionLabel ?? this.sessionLabel,
+      ambience: ambience ?? this.ambience,
     );
   }
 }
@@ -173,6 +177,38 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     state = state.copyWith(sessionLabel: label);
     SharedPreferences.getInstance()
         .then((prefs) => prefs.setString(_keyLabel, label.trim()));
+  }
+
+  void setAmbience(String ambience) {
+    state = state.copyWith(ambience: ambience);
+  }
+
+  Future<void> adjustMinutes(int deltaMinutes) async {
+    final deltaSec = deltaMinutes * 60;
+    final nextSec = (state.remainingSeconds + deltaSec).clamp(60, 180 * 60);
+    if (state.isRunning && state.endTimeMs > 0) {
+      final newEndMs = DateTime.now().millisecondsSinceEpoch + nextSec * 1000;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_keyEndAt, newEndMs);
+      if (state.phase == PomodoroPhase.focus) {
+        await prefs.setInt(_keyFocusUntil, newEndMs);
+      }
+      state = state.copyWith(
+        endTimeMs: newEndMs,
+        remainingSeconds: nextSec,
+      );
+    } else {
+      if (state.phase == PomodoroPhase.focus && !state.isRunning) {
+        final nextFocusMin = (nextSec / 60).round().clamp(1, 180);
+        await updateDurations(
+          focusMinutes: nextFocusMin,
+          shortBreakMinutes: state.shortBreakMinutes,
+          longBreakMinutes: state.longBreakMinutes,
+        );
+      } else {
+        state = state.copyWith(remainingSeconds: nextSec);
+      }
+    }
   }
 
   Future<void> selectPhase(PomodoroPhase phase) async {
