@@ -11,8 +11,10 @@ import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/calendar_screen.dart';
+import 'package:lockinapp/presentation/screens/daily_steps_screen.dart';
 import 'package:lockinapp/presentation/screens/main_shell_screen.dart';
 import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart';
+import 'package:lockinapp/presentation/screens/screen_time_analytics_screen.dart';
 import 'package:lockinapp/presentation/screens/streak_goals_screen.dart';
 import 'package:lockinapp/presentation/screens/theme_settings_screen.dart';
 import 'package:lockinapp/presentation/widgets/streak_badge.dart';
@@ -490,6 +492,131 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+
+          // Quick Insights Row: Screen Time & Daily Movement
+          Row(
+            children: [
+              Expanded(
+                child: RhythmCard(
+                  palette: p,
+                  padding: const EdgeInsets.all(12),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ScreenTimeAnalyticsScreen(),
+                      ),
+                    );
+                  },
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: p.skyTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.bar_chart_rounded,
+                          size: 20,
+                          color: p.onSkyTint,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Screen Time',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: p.onCanvas,
+                              ),
+                            ),
+                            Text(
+                              'Usage & pickups',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: p.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: RhythmCard(
+                  palette: p,
+                  padding: const EdgeInsets.all(12),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DailyStepsScreen(),
+                      ),
+                    );
+                  },
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: p.mintTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.directions_walk_rounded,
+                          size: 20,
+                          color: p.onMintTint,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Movement',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: p.onCanvas,
+                              ),
+                            ),
+                            Text(
+                              '${streakAsync.value?.todayStat.dailySteps ?? 0} steps',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: p.textMuted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
 

@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/screens/backup_restore_screen.dart';
+import 'package:lockinapp/presentation/screens/home_widgets_screen.dart';
 import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart';
+import 'package:lockinapp/presentation/screens/streak_goals_screen.dart';
 
 class ThemeSettingsScreen extends ConsumerWidget {
   const ThemeSettingsScreen({super.key});
@@ -504,6 +507,159 @@ class ThemeSettingsScreen extends ConsumerWidget {
                           perms != null
                               ? '${perms.grantedCount} of 4 Android permissions enabled'
                               : 'Manage Overlay, Usage Access, Alarm & Battery',
+                          style: TextStyle(fontSize: 12, color: p.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.textMuted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Daily Streak Goals
+            RhythmCard(
+              palette: p,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StreakGoalsScreen(),
+                  ),
+                );
+              },
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: p.peachTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 19,
+                      color: p.onPeachTint,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Daily Streak Goals',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.onCanvas,
+                          ),
+                        ),
+                        Text(
+                          'Customize focus, tasks, social cap & steps targets',
+                          style: TextStyle(fontSize: 12, color: p.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.textMuted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Backup & Restore
+            RhythmCard(
+              palette: p,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BackupRestoreScreen(),
+                  ),
+                );
+              },
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: p.periwinkleTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.backup_rounded,
+                      size: 19,
+                      color: p.onPeriwinkleTint,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Backup & Restore',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.onCanvas,
+                          ),
+                        ),
+                        Text(
+                          'Export or restore local offline JSON backups',
+                          style: TextStyle(fontSize: 12, color: p.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.textMuted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Android Home Screen Widgets Preview
+            RhythmCard(
+              palette: p,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HomeWidgetsScreen(),
+                  ),
+                );
+              },
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: p.skyTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.widgets_rounded,
+                      size: 19,
+                      color: p.onSkyTint,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Android Home Widgets',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.onCanvas,
+                          ),
+                        ),
+                        Text(
+                          'Preview 4×2 Streak Focus & Priority Tasks widgets',
                           style: TextStyle(fontSize: 12, color: p.textMuted),
                         ),
                       ],
