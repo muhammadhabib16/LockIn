@@ -7,6 +7,7 @@ class NoteModel {
     required this.isCompleted,
     required this.isPinnedToPopup,
     this.dueAt,
+    this.reminderOffsetMinutes,
     this.completedAt,
     required this.createdAt,
   });
@@ -20,6 +21,7 @@ class NoteModel {
   final bool isCompleted;
   final bool isPinnedToPopup;
   final int? dueAt;
+  final int? reminderOffsetMinutes;
   final int? completedAt;
   final int createdAt;
 
@@ -87,6 +89,19 @@ class NoteModel {
 
   String? get formattedDue => formatDeadline(dueDateTime, isCompleted: isCompleted);
 
+  String? get reminderLabel => formatReminderOffset(reminderOffsetMinutes);
+
+  static String? formatReminderOffset(int? offsetMinutes) {
+    if (offsetMinutes == null) return null;
+    return switch (offsetMinutes) {
+      0 => 'At time',
+      15 => '15m before',
+      60 => '1h before',
+      1440 => '1 day before',
+      _ => '${offsetMinutes}m before',
+    };
+  }
+
   static String? formatDeadline(DateTime? dt, {bool isCompleted = false}) {
     if (dt == null) return null;
     final now = DateTime.now();
@@ -118,6 +133,7 @@ class NoteModel {
       isCompleted: ((map['is_completed'] as int?) ?? 0) == 1,
       isPinnedToPopup: ((map['is_pinned_to_popup'] as int?) ?? 0) == 1,
       dueAt: map['due_at'] as int?,
+      reminderOffsetMinutes: map['reminder_offset_minutes'] as int?,
       completedAt: map['completed_at'] as int?,
       createdAt: (map['created_at'] as int?) ?? 0,
     );
@@ -132,6 +148,8 @@ class NoteModel {
     bool? isPinnedToPopup,
     int? dueAt,
     bool clearDueAt = false,
+    int? reminderOffsetMinutes,
+    bool clearReminder = false,
     int? completedAt,
     bool clearCompletedAt = false,
     int? createdAt,
@@ -144,6 +162,9 @@ class NoteModel {
       isCompleted: isCompleted ?? this.isCompleted,
       isPinnedToPopup: isPinnedToPopup ?? this.isPinnedToPopup,
       dueAt: clearDueAt ? null : (dueAt ?? this.dueAt),
+      reminderOffsetMinutes: clearReminder
+          ? null
+          : (reminderOffsetMinutes ?? this.reminderOffsetMinutes),
       completedAt:
           clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt ?? this.createdAt,

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lockinapp/core/database/database_helper.dart';
+import 'package:lockinapp/core/services/notification_service.dart';
 import 'package:lockinapp/data/models/category_model.dart';
 import 'package:lockinapp/data/models/note_model.dart';
 import 'package:lockinapp/data/repositories/notes_repository.dart';
@@ -133,6 +134,17 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     await refresh();
   }
 
+  Future<void> updateCategory({
+    required int id,
+    required String name,
+    required String colorHex,
+  }) async {
+    if (name.trim().isEmpty) return;
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.updateCategory(id: id, name: name, colorHex: colorHex);
+    await refresh();
+  }
+
   Future<void> deleteCategory(int categoryId) async {
     final repo = ref.read(notesRepositoryProvider);
     await repo.deleteCategory(categoryId);
@@ -145,16 +157,26 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     String content = '',
     bool isPinnedToPopup = false,
     int? dueAt,
+    int? reminderOffsetMinutes,
   }) async {
     if (title.trim().isEmpty) return;
     final repo = ref.read(notesRepositoryProvider);
-    await repo.addNote(
+    final id = await repo.addNote(
       categoryId: categoryId,
       title: title,
       content: content,
       isPinnedToPopup: isPinnedToPopup,
       dueAt: dueAt,
+      reminderOffsetMinutes: reminderOffsetMinutes,
     );
+    if (dueAt != null && reminderOffsetMinutes != null) {
+      await ref.read(notificationServiceProvider).scheduleTaskReminder(
+            noteId: id,
+            title: title.trim(),
+            dueAt: DateTime.fromMillisecondsSinceEpoch(dueAt),
+            offsetMinutes: reminderOffsetMinutes,
+          );
+    }
     await refresh();
   }
 
@@ -165,6 +187,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     required String content,
     required bool isPinnedToPopup,
     int? dueAt,
+    int? reminderOffsetMinutes,
   }) async {
     if (title.trim().isEmpty) return;
     final repo = ref.read(notesRepositoryProvider);
@@ -175,13 +198,26 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
       content: content,
       isPinnedToPopup: isPinnedToPopup,
       dueAt: dueAt,
+      reminderOffsetMinutes: reminderOffsetMinutes,
     );
+    final notifications = ref.read(notificationServiceProvider);
+    if (dueAt != null && reminderOffsetMinutes != null) {
+      await notifications.scheduleTaskReminder(
+        noteId: id,
+        title: title.trim(),
+        dueAt: DateTime.fromMillisecondsSinceEpoch(dueAt),
+        offsetMinutes: reminderOffsetMinutes,
+      );
+    } else {
+      await notifications.cancelTaskReminder(id);
+    }
     await refresh();
   }
 
   Future<void> deleteNote(int id) async {
     final repo = ref.read(notesRepositoryProvider);
     await repo.deleteNote(id);
+    await ref.read(notificationServiceProvider).cancelTaskReminder(id);
     await refresh();
   }
 
@@ -193,10 +229,22 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
 
   Future<void> toggleNoteCompleted(NoteModel note) async {
     final repo = ref.read(notesRepositoryProvider);
+    final nextCompleted = !note.isCompleted;
     await repo.setNoteCompleted(
       id: note.id,
-      isCompleted: !note.isCompleted,
+      isCompleted: nextCompleted,
     );
+    final notifications = ref.read(notificationServiceProvider);
+    if (nextCompleted) {
+      await notifications.cancelTaskReminder(note.id);
+    } else if (note.dueAt != null && note.reminderOffsetMinutes != null) {
+      await notifications.scheduleTaskReminder(
+        noteId: note.id,
+        title: note.title,
+        dueAt: DateTime.fromMillisecondsSinceEpoch(note.dueAt!),
+        offsetMinutes: note.reminderOffsetMinutes!,
+      );
+    }
     await refresh();
     ref.invalidate(streakProvider);
   }

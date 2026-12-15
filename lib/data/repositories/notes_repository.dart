@@ -29,6 +29,23 @@ class NotesRepository {
     });
   }
 
+  Future<void> updateCategory({
+    required int id,
+    required String name,
+    required String colorHex,
+  }) async {
+    final db = await _dbHelper.database;
+    await db.update(
+      'categories',
+      {
+        'name': name.trim(),
+        'color_hex': colorHex,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> deleteCategory(int categoryId) async {
     final db = await _dbHelper.database;
     await db.delete('categories', where: 'id = ?', whereArgs: [categoryId]);
@@ -70,6 +87,7 @@ class NotesRepository {
     String content = '',
     bool isPinnedToPopup = false,
     int? dueAt,
+    int? reminderOffsetMinutes,
   }) async {
     final db = await _dbHelper.database;
     final id = await db.insert('notes', {
@@ -79,6 +97,7 @@ class NotesRepository {
       'is_completed': 0,
       'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
       'due_at': dueAt,
+      'reminder_offset_minutes': dueAt != null ? reminderOffsetMinutes : null,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
     await syncPinnedTasksToPrefs();
@@ -92,6 +111,7 @@ class NotesRepository {
     required String content,
     required bool isPinnedToPopup,
     int? dueAt,
+    int? reminderOffsetMinutes,
   }) async {
     final db = await _dbHelper.database;
     await db.update(
@@ -102,6 +122,7 @@ class NotesRepository {
         'content': content.trim(),
         'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
         'due_at': dueAt,
+        'reminder_offset_minutes': dueAt != null ? reminderOffsetMinutes : null,
       },
       where: 'id = ?',
       whereArgs: [id],

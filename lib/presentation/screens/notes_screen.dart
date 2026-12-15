@@ -115,7 +115,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                             const SizedBox(width: 8),
                             InkWell(
                               borderRadius: BorderRadius.circular(999),
-                              onTap: () => _showAddCategoryDialog(context, p),
+                              onTap: () => _showManageCategoriesSheet(context, p),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
@@ -135,13 +135,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.add_rounded,
+                                      Icons.tune_rounded,
                                       size: 16,
                                       color: p.onPeriwinkleTint,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'Category',
+                                      'Categories',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
@@ -528,7 +528,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                           ),
                         if (note.formattedDue != null)
                           _DeadlineBadge(
-                            label: note.formattedDue!,
+                            label: note.reminderLabel != null && !note.isCompleted
+                                ? '${note.formattedDue!} • 🔔'
+                                : note.formattedDue!,
                             isOverdue: note.isOverdue,
                             isDueToday: note.isDueToday,
                             isCompleted: note.isCompleted,
@@ -647,18 +649,270 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     return (p.skyTint, p.onSkyTint);
   }
 
-  Future<void> _showAddCategoryDialog(
+  Future<void> _showManageCategoriesSheet(
     BuildContext context,
     RhythmPalette p,
   ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => Consumer(
+        builder: (context, sheetRef, _) {
+          final notesState = sheetRef.watch(notesProvider).value;
+          final categories = notesState?.categories ?? const <CategoryModel>[];
+          final notes = notesState?.notes ?? const <NoteModel>[];
+
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: p.borderSubtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Manage Categories',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: p.onCanvas,
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => _showAddCategoryDialog(context, p),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RhythmPalette.periwinkle,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.add_rounded,
+                                size: 15,
+                                color: RhythmPalette.onPeriwinkle,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'New',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: RhythmPalette.onPeriwinkle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 340),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: categories.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final cat = categories[index];
+                        final activeTasksCount = notes
+                            .where(
+                              (n) => n.categoryId == cat.id && !n.isCompleted,
+                            )
+                            .length;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.surfaceInset,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: cat.color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      cat.name,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.onCanvas,
+                                      ),
+                                    ),
+                                    Text(
+                                      '$activeTasksCount active task${activeTasksCount == 1 ? '' : 's'}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: p.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () => _showAddCategoryDialog(
+                                  context,
+                                  p,
+                                  editingCategory: cat,
+                                ),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: p.surfaceContainer,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.edit_rounded,
+                                    size: 16,
+                                    color: p.textMuted,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: categories.length <= 1
+                                    ? null
+                                    : () => _confirmDeleteCategory(
+                                          context,
+                                          cat,
+                                          activeTasksCount,
+                                        ),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: categories.length <= 1
+                                        ? p.surfaceContainer
+                                        : p.coralTint,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 16,
+                                    color: categories.length <= 1
+                                        ? p.textMuted.withValues(alpha: 0.4)
+                                        : p.onCoralTint,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Text(
+                      'Deleting a category will also remove tasks inside it.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: p.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteCategory(
+    BuildContext context,
+    CategoryModel cat,
+    int activeTasksCount,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text('Delete "${cat.name}"?'),
+        content: Text(
+          activeTasksCount > 0
+              ? 'This will permanently delete this category and its tasks ($activeTasksCount active).'
+              : 'Delete this category permanently?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(notesProvider.notifier).deleteCategory(cat.id);
+    }
+  }
+
+  Future<void> _showAddCategoryDialog(
+    BuildContext context,
+    RhythmPalette p, {
+    CategoryModel? editingCategory,
+  }) async {
     await showDialog<void>(
       context: context,
       builder: (_) => _AddCategoryDialog(
         palette: p,
         presetColors: _presetColors,
-        onSave: (name, colorHex) => ref
-            .read(notesProvider.notifier)
-            .addCategory(name: name, colorHex: colorHex),
+        editingCategory: editingCategory,
+        onSave: (name, colorHex) async {
+          final notifier = ref.read(notesProvider.notifier);
+          if (editingCategory == null) {
+            await notifier.addCategory(name: name, colorHex: colorHex);
+          } else {
+            await notifier.updateCategory(
+              id: editingCategory.id,
+              name: name,
+              colorHex: colorHex,
+            );
+          }
+        },
       ),
     );
   }
@@ -688,6 +942,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           required String content,
           required bool isPinnedToPopup,
           int? dueAt,
+          int? reminderOffsetMinutes,
         }) async {
           final notifier = ref.read(notesProvider.notifier);
           if (editingNote == null) {
@@ -697,6 +952,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               content: content,
               isPinnedToPopup: isPinnedToPopup,
               dueAt: dueAt,
+              reminderOffsetMinutes: reminderOffsetMinutes,
             );
           } else {
             await notifier.updateNote(
@@ -706,6 +962,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               content: content,
               isPinnedToPopup: isPinnedToPopup,
               dueAt: dueAt,
+              reminderOffsetMinutes: reminderOffsetMinutes,
             );
           }
         },
@@ -722,10 +979,12 @@ class _AddCategoryDialog extends StatefulWidget {
     required this.palette,
     required this.presetColors,
     required this.onSave,
+    this.editingCategory,
   });
 
   final RhythmPalette palette;
   final List<String> presetColors;
+  final CategoryModel? editingCategory;
   final Future<void> Function(String name, String colorHex) onSave;
 
   @override
@@ -740,8 +999,10 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _selectedHex = widget.presetColors.first;
+    _nameController =
+        TextEditingController(text: widget.editingCategory?.name ?? '');
+    _selectedHex =
+        widget.editingCategory?.colorHex ?? widget.presetColors.first;
   }
 
   @override
@@ -754,7 +1015,9 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     return AlertDialog(
-      title: const Text('New Category'),
+      title: Text(
+        widget.editingCategory == null ? 'New Category' : 'Edit Category',
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -838,6 +1101,7 @@ class _NoteEditorSheet extends StatefulWidget {
     required String content,
     required bool isPinnedToPopup,
     int? dueAt,
+    int? reminderOffsetMinutes,
   }) onSave;
   final Future<void> Function()? onDelete;
 
@@ -851,6 +1115,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
   late int _selectedCategoryId;
   late bool _isPinned;
   DateTime? _selectedDeadline;
+  int? _reminderOffsetMinutes;
   bool _isSaving = false;
 
   @override
@@ -866,6 +1131,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
         hasInitial ? widget.initialCategoryId : widget.categories.first.id;
     _isPinned = widget.editingNote?.isPinnedToPopup ?? false;
     _selectedDeadline = widget.editingNote?.dueDateTime;
+    _reminderOffsetMinutes = widget.editingNote?.reminderOffsetMinutes;
   }
 
   @override
@@ -1008,7 +1274,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Deadline (Optional)',
+                'Deadline & Reminder',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1018,10 +1284,12 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               if (_selectedDeadline != null)
                 InkWell(
                   borderRadius: BorderRadius.circular(999),
-                  onTap: () => setState(() => _selectedDeadline = null),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  onTap: () => setState(() {
+                    _selectedDeadline = null;
+                    _reminderOffsetMinutes = null;
+                  }),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     child: Text(
                       'Clear',
                       style: TextStyle(
@@ -1035,45 +1303,129 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _DeadlineQuickChip(
-                label: 'Today 23:59',
-                icon: Icons.today_rounded,
-                palette: p,
-                onTap: () {
-                  final now = DateTime.now();
-                  setState(
-                    () => _selectedDeadline =
-                        DateTime(now.year, now.month, now.day, 23, 59),
-                  );
-                },
-              ),
-              _DeadlineQuickChip(
-                label: 'Tomorrow',
-                icon: Icons.wb_sunny_outlined,
-                palette: p,
-                onTap: () {
-                  final tmr = DateTime.now().add(const Duration(days: 1));
-                  setState(
-                    () => _selectedDeadline =
-                        DateTime(tmr.year, tmr.month, tmr.day, 23, 59),
-                  );
-                },
-              ),
-              _DeadlineQuickChip(
-                label: _selectedDeadline != null
-                    ? (NoteModel.formatDeadline(_selectedDeadline) ??
-                        'Pick Date & Time')
-                    : 'Pick Date & Time',
-                icon: Icons.event_rounded,
-                highlighted: _selectedDeadline != null,
-                palette: p,
-                onTap: _pickCustomDeadline,
-              ),
-            ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.surfaceInset,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _DeadlineQuickChip(
+                      label: 'Today',
+                      icon: Icons.today_rounded,
+                      palette: p,
+                      onTap: () {
+                        final now = DateTime.now();
+                        setState(() {
+                          _selectedDeadline = DateTime(
+                            now.year,
+                            now.month,
+                            now.day,
+                            _selectedDeadline?.hour ?? 23,
+                            _selectedDeadline?.minute ?? 59,
+                          );
+                          _reminderOffsetMinutes ??= 15;
+                        });
+                      },
+                    ),
+                    _DeadlineQuickChip(
+                      label: 'Tomorrow',
+                      icon: Icons.wb_sunny_outlined,
+                      palette: p,
+                      onTap: () {
+                        final tmr = DateTime.now().add(const Duration(days: 1));
+                        setState(() {
+                          _selectedDeadline = DateTime(
+                            tmr.year,
+                            tmr.month,
+                            tmr.day,
+                            _selectedDeadline?.hour ?? 23,
+                            _selectedDeadline?.minute ?? 59,
+                          );
+                          _reminderOffsetMinutes ??= 15;
+                        });
+                      },
+                    ),
+                    _DeadlineQuickChip(
+                      label: _selectedDeadline != null
+                          ? (NoteModel.formatDeadline(_selectedDeadline) ??
+                              'Pick Date')
+                          : 'Pick Date',
+                      icon: Icons.event_rounded,
+                      highlighted: _selectedDeadline != null,
+                      palette: p,
+                      onTap: _pickCustomDeadline,
+                    ),
+                  ],
+                ),
+                if (_selectedDeadline != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Notify Me',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: p.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final opt in const [
+                        (0, 'At time'),
+                        (15, '15m before'),
+                        (60, '1h before'),
+                        (1440, '1 day before'),
+                        (null, 'None'),
+                      ])
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () =>
+                              setState(() => _reminderOffsetMinutes = opt.$1),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _reminderOffsetMinutes == opt.$1
+                                  ? p.periwinkleTint
+                                  : p.surfaceContainer,
+                              borderRadius: BorderRadius.circular(999),
+                              border: _reminderOffsetMinutes == opt.$1
+                                  ? Border.all(
+                                      color: RhythmPalette.periwinkle,
+                                      width: 1.2,
+                                    )
+                                  : null,
+                            ),
+                            child: Text(
+                              opt.$2,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: _reminderOffsetMinutes == opt.$1
+                                    ? p.onPeriwinkleTint
+                                    : p.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           SwitchListTile(
@@ -1099,6 +1451,9 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                         content: _contentController.text,
                         isPinnedToPopup: _isPinned,
                         dueAt: _selectedDeadline?.millisecondsSinceEpoch,
+                        reminderOffsetMinutes: _selectedDeadline != null
+                            ? _reminderOffsetMinutes
+                            : null,
                       );
                       if (context.mounted) {
                         Navigator.of(context).pop();
@@ -1145,6 +1500,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
         time.hour,
         time.minute,
       );
+      _reminderOffsetMinutes ??= 15;
     });
   }
 }
