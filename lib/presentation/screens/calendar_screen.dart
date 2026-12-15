@@ -8,6 +8,7 @@ import 'package:lockinapp/presentation/providers/calendar_provider.dart';
 import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/main_shell_screen.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class _TimelineEntry {
   const _TimelineEntry({
@@ -107,7 +108,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: SafeArea(
         child: calendarAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => Center(child: Text('Calendar error: $err')),
@@ -190,9 +193,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 ),
                                 child: Text(
                                   calState.hasPermission
-                                      ? 'Google Synced'
+                                      ? (p.isAnime
+                                          ? 'SYNCED / 同期完了'
+                                          : 'Google Synced')
                                       : 'Permission Required',
                                   style: TextStyle(
+                                    fontFamily: p.isAnime ? 'monospace' : null,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: calState.hasPermission
@@ -398,6 +404,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             );
           },
         ),
+      ),
       ),
     );
   }

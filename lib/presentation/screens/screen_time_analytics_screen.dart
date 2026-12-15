@@ -7,6 +7,7 @@ import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class ScreenTimeAnalyticsScreen extends ConsumerStatefulWidget {
   const ScreenTimeAnalyticsScreen({super.key});
@@ -34,66 +35,35 @@ class _ScreenTimeAnalyticsScreenState
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
           children: [
             // Top App Bar
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: p.surfaceContainer,
-                          shape: BoxShape.circle,
-                          border: p.cardBorder,
-                          boxShadow: p.cardShadow,
-                        ),
-                        child: Icon(
-                          Icons.arrow_back_rounded,
-                          size: 20,
-                          color: p.onCanvas,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Screen Time',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                        color: p.onCanvas,
-                        letterSpacing: -0.25,
-                      ),
-                    ),
-                  ],
-                ),
-                // Today | 7 Days toggle
-                Container(
-                  padding: const EdgeInsets.all(3),
+            if (p.isAnime)
+              EvaTacticalHeader(
+                telemetryPrefix: '監視記録 // USAGE LOG',
+                title: 'Screen Time',
+                onBack: () => Navigator.of(context).pop(),
+                trailing: Container(
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: p.surfaceContainer,
-                    borderRadius: BorderRadius.circular(999),
-                    border: p.cardBorder,
+                    color: RhythmPalette.evaCard,
+                    border: Border.all(color: RhythmPalette.evaOrange),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _RangePill(
-                        label: 'Today',
+                        label: 'TODAY',
                         selected: _selectedDays == 1,
                         palette: p,
                         onTap: () => setState(() => _selectedDays = 1),
                       ),
                       _RangePill(
-                        label: '7 Days',
+                        label: '7D',
                         selected: _selectedDays == 7,
                         palette: p,
                         onTap: () => setState(() => _selectedDays = 7),
@@ -101,8 +71,71 @@ class _ScreenTimeAnalyticsScreenState
                     ],
                   ),
                 ),
-              ],
-            ),
+              )
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: p.surfaceContainer,
+                            shape: BoxShape.circle,
+                            border: p.cardBorder,
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Icon(
+                            Icons.arrow_back_rounded,
+                            size: 20,
+                            color: p.onCanvas,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Screen Time',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          color: p.onCanvas,
+                          letterSpacing: -0.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: p.surfaceContainer,
+                      borderRadius: BorderRadius.circular(999),
+                      border: p.cardBorder,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _RangePill(
+                          label: 'Today',
+                          selected: _selectedDays == 1,
+                          palette: p,
+                          onTap: () => setState(() => _selectedDays = 1),
+                        ),
+                        _RangePill(
+                          label: '7 Days',
+                          selected: _selectedDays == 7,
+                          palette: p,
+                          onTap: () => setState(() => _selectedDays = 7),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 18),
 
             analyticsAsync.when(
@@ -198,6 +231,9 @@ class _ScreenTimeAnalyticsScreenState
                     // Hero Summary Card
                     RhythmCard(
                       palette: p,
+                      borderRadius: 22,
+                      evaChamfer: 14,
+                      evaBorderColor: RhythmPalette.evaOrange,
                       padding: const EdgeInsets.all(18),
                       child: Column(
                         children: [
@@ -279,14 +315,12 @@ class _ScreenTimeAnalyticsScreenState
                                           strokeCap: StrokeCap.round,
                                         ),
                                         Text(
-                                          '${socialMinutes}m',
+                                          '$socialMinutes/${socialCap}m',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontFamily: 'monospace',
+                                            fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: p.onCanvas,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
                                           ),
                                         ),
                                       ],
@@ -294,7 +328,7 @@ class _ScreenTimeAnalyticsScreenState
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Social / ${socialCap}m',
+                                    'Social Limit',
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: p.textMuted,
@@ -399,14 +433,14 @@ class _ScreenTimeAnalyticsScreenState
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Focused Today',
+                                        'Focus Saved',
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: p.textMuted,
                                         ),
                                       ),
                                       Text(
-                                        _formatDuration(focusMinutesToday),
+                                        '${_formatDuration(focusMinutesToday)} saved',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -582,6 +616,7 @@ class _ScreenTimeAnalyticsScreenState
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -619,21 +654,28 @@ class _RangePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEva = palette.isAnime;
+    final activeBg =
+        isEva ? RhythmPalette.evaOrange : RhythmPalette.periwinkle;
+    final activeFg =
+        isEva ? RhythmPalette.onEvaOrange : RhythmPalette.onPeriwinkle;
+
     return InkWell(
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: palette.borderRadius(999),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: selected ? RhythmPalette.periwinkle : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
+          color: selected ? activeBg : Colors.transparent,
+          borderRadius: palette.borderRadius(999),
         ),
         child: Text(
           label,
           style: TextStyle(
+            fontFamily: isEva ? 'monospace' : null,
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: selected ? RhythmPalette.onPeriwinkle : palette.textMuted,
+            color: selected ? activeFg : palette.textMuted,
           ),
         ),
       ),

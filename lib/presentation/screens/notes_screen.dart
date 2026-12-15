@@ -5,6 +5,7 @@ import 'package:lockinapp/data/models/category_model.dart';
 import 'package:lockinapp/data/models/note_model.dart';
 import 'package:lockinapp/presentation/providers/notes_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -15,12 +16,12 @@ class NotesScreen extends ConsumerStatefulWidget {
 
 class _NotesScreenState extends ConsumerState<NotesScreen> {
   static const List<String> _presetColors = [
-    '#60A5FA',
-    '#34D399',
-    '#FB923C',
-    '#F87171',
-    '#818CF8',
-    '#F472B6',
+    '#C49668',
+    '#5A9987',
+    '#6B93BD',
+    '#C27078',
+    '#5C749E',
+    '#B0759A',
   ];
 
   bool _isSearching = false;
@@ -69,93 +70,166 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   // Top Header
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Notes & Tasks',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: p.onCanvas,
-                            letterSpacing: -0.25,
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: () {
-                                setState(() {
-                                  _isSearching = !_isSearching;
-                                  if (!_isSearching) {
-                                    _searchController.clear();
-                                    _searchQuery = '';
-                                  }
-                                });
-                              },
-                              child: Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: p.surfaceContainer,
-                                  shape: BoxShape.circle,
-                                  border: p.cardBorder,
-                                  boxShadow: p.cardShadow,
-                                ),
-                                child: Icon(
-                                  _isSearching
-                                      ? Icons.close_rounded
-                                      : Icons.search_rounded,
-                                  size: 20,
-                                  color: p.onCanvas,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: () => _showManageCategoriesSheet(context, p),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 9,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.periwinkleTint,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: p.isAnime
-                                      ? Border.all(
-                                          color: p.inkOutline,
-                                          width: 1.5,
-                                        )
-                                      : null,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.tune_rounded,
-                                      size: 16,
-                                      color: p.onPeriwinkleTint,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Categories',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: p.onPeriwinkleTint,
+                    child: p.isAnime
+                        ? EvaTacticalHeader(
+                            telemetryPrefix: 'MAGI LOG // DIRECTIVES',
+                            title: 'Notes & Tasks',
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _isSearching = !_isSearching;
+                                      if (!_isSearching) {
+                                        _searchController.clear();
+                                        _searchQuery = '';
+                                      }
+                                    });
+                                  },
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: RhythmPalette.evaCard,
+                                      border: Border.all(
+                                        color: RhythmPalette.evaOrange,
+                                        width: 1.5,
                                       ),
                                     ),
-                                  ],
+                                    child: Icon(
+                                      _isSearching
+                                          ? Icons.close_rounded
+                                          : Icons.search_rounded,
+                                      size: 18,
+                                      color: RhythmPalette.evaOnCanvas,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () =>
+                                      _showManageCategoriesSheet(context, p),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: RhythmPalette.evaOrangeTint,
+                                      border: Border.all(
+                                        color: RhythmPalette.evaOrange,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.add_rounded,
+                                          size: 15,
+                                          color: RhythmPalette.onEvaOrangeTint,
+                                        ),
+                                        SizedBox(width: 3),
+                                        Text(
+                                          'Category',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                RhythmPalette.onEvaOrangeTint,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Notes & Tasks',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.onCanvas,
+                                  letterSpacing: -0.25,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                              Row(
+                                children: [
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () {
+                                      setState(() {
+                                        _isSearching = !_isSearching;
+                                        if (!_isSearching) {
+                                          _searchController.clear();
+                                          _searchQuery = '';
+                                        }
+                                      });
+                                    },
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: p.surfaceContainer,
+                                        shape: BoxShape.circle,
+                                        border: p.cardBorder,
+                                        boxShadow: p.cardShadow,
+                                      ),
+                                      child: Icon(
+                                        _isSearching
+                                            ? Icons.close_rounded
+                                            : Icons.search_rounded,
+                                        size: 20,
+                                        color: p.onCanvas,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () =>
+                                        _showManageCategoriesSheet(context, p),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.periwinkleTint,
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.add_rounded,
+                                            size: 16,
+                                            color: p.onPeriwinkleTint,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Category',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: p.onPeriwinkleTint,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                   ),
 
                   if (_isSearching)
@@ -231,6 +305,83 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                             padding:
                                 const EdgeInsets.fromLTRB(16, 4, 16, 164),
                             children: [
+                              if (activeNotes.isNotEmpty) ...[
+                                Container(
+                                  padding:
+                                      EdgeInsets.only(bottom: p.isAnime ? 6 : 4),
+                                  decoration: p.isAnime
+                                      ? const BoxDecoration(
+                                          border: Border(
+                                            bottom: BorderSide(
+                                              color: RhythmPalette.evaLine,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          if (!p.isAnime) ...[
+                                            const Icon(
+                                              Icons.check_box_rounded,
+                                              size: 17,
+                                              color: RhythmPalette.periwinkle,
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          Text(
+                                            p.isAnime
+                                                ? '|| TASKS // DIRECTIVES ||'
+                                                : 'Tasks',
+                                            style: TextStyle(
+                                              fontFamily: p.isAnime
+                                                  ? 'monospace'
+                                                  : null,
+                                              fontSize: p.isAnime ? 13 : 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: p.isAnime
+                                                  ? RhythmPalette.evaOrange
+                                                  : p.onCanvas,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: p.periwinkleTint,
+                                          borderRadius: p.borderRadius(999),
+                                          border: p.isAnime
+                                              ? Border.all(
+                                                  color:
+                                                      RhythmPalette.evaOrange,
+                                                )
+                                              : null,
+                                        ),
+                                        child: Text(
+                                          p.isAnime
+                                              ? '${activeNotes.length} ACTIVE'
+                                              : '${activeNotes.length} Active',
+                                          style: TextStyle(
+                                            fontFamily:
+                                                p.isAnime ? 'monospace' : null,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: p.onPeriwinkleTint,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
                               for (int i = 0; i < activeNotes.length; i++) ...[
                                 _buildNoteCard(
                                   context,
@@ -356,47 +507,63 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             },
           ),
 
-          // Soft Squircle Floating Action Button (FAB)
+          // Soft Squircle (Casual) vs Sharp Chamfered NERV FAB (Evangelion)
           notesAsync.maybeWhen(
             data: (state) {
               if (state.categories.isEmpty) return const SizedBox.shrink();
               return Positioned(
                 right: 16,
                 bottom: 92 + MediaQuery.of(context).padding.bottom * 0.4,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => _showNoteSheet(
-                    context,
-                    p,
-                    categories: state.categories,
-                    initialCategoryId:
-                        state.selectedCategoryId ?? state.categories.first.id,
-                  ),
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: RhythmPalette.periwinkle,
-                      borderRadius: BorderRadius.circular(20),
-                      border: p.isAnime
-                          ? Border.all(color: p.inkOutline, width: 2)
-                          : null,
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              RhythmPalette.periwinkle.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
+                child: p.isAnime
+                    ? EvaChamferBox(
+                        cut: 8,
+                        borderColor: RhythmPalette.onEvaOrangeTint,
+                        backgroundColor: RhythmPalette.evaOrange,
+                        borderWidth: 1.2,
+                        padding: const EdgeInsets.all(13),
+                        onTap: () => _showNoteSheet(
+                          context,
+                          p,
+                          categories: state.categories,
+                          initialCategoryId: state.selectedCategoryId ??
+                              state.categories.first.id,
                         ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.add_rounded,
-                      size: 28,
-                      color: RhythmPalette.onPeriwinkle,
-                    ),
-                  ),
-                ),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 26,
+                          color: RhythmPalette.onEvaOrange,
+                        ),
+                      )
+                    : InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => _showNoteSheet(
+                          context,
+                          p,
+                          categories: state.categories,
+                          initialCategoryId: state.selectedCategoryId ??
+                              state.categories.first.id,
+                        ),
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: RhythmPalette.periwinkle,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.25),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            size: 28,
+                            color: RhythmPalette.onPeriwinkle,
+                          ),
+                        ),
+                      ),
               );
             },
             orElse: () => const SizedBox.shrink(),

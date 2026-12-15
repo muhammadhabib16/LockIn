@@ -9,6 +9,7 @@ import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/notes_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 import 'package:path/path.dart' as p_path;
 
 class BackupRestoreScreen extends ConsumerStatefulWidget {
@@ -40,7 +41,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: SafeArea(
         child: FutureBuilder<BackupSummary>(
           future: _summaryFuture,
           builder: (context, snapshot) {
@@ -49,44 +52,53 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
               children: [
                 // Top App Bar
-                Row(
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: p.surfaceContainer,
-                          shape: BoxShape.circle,
-                          border: p.cardBorder,
-                          boxShadow: p.cardShadow,
+                if (p.isAnime)
+                  EvaTacticalHeader(
+                    telemetryPrefix: '記録保存 // LOCAL BACKUP',
+                    title: 'Backup & Restore',
+                    onBack: () => Navigator.of(context).pop(),
+                  )
+                else
+                  Row(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: p.surfaceContainer,
+                            shape: BoxShape.circle,
+                            border: p.cardBorder,
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Icon(
+                            Icons.arrow_back_rounded,
+                            size: 20,
+                            color: p.onCanvas,
+                          ),
                         ),
-                        child: Icon(
-                          Icons.arrow_back_rounded,
-                          size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Backup & Restore',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
                           color: p.onCanvas,
+                          letterSpacing: -0.25,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Backup & Restore',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                        color: p.onCanvas,
-                        letterSpacing: -0.25,
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 18),
 
                 // Privacy Info Hero Card
                 RhythmCard(
                   palette: p,
+                  borderRadius: 22,
+                  evaLeftAccent: RhythmPalette.evaGreen,
                   backgroundColor: p.mintTint,
                   padding: const EdgeInsets.all(16),
                   child: Row(
@@ -111,9 +123,12 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '100% Offline & Private',
+                              p.isAnime
+                                  ? '100% OFFLINE & SEALED // 封印'
+                                  : '100% Offline & Private',
                               style: TextStyle(
-                                fontSize: 16,
+                                fontFamily: p.isAnime ? 'monospace' : null,
+                                fontSize: p.isAnime ? 13 : 16,
                                 fontWeight: FontWeight.w700,
                                 color: p.onMintTint,
                               ),
@@ -256,13 +271,21 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _isBusy ? null : _handleExport,
-                          child: const Text('Export Now'),
+                      if (p.isAnime)
+                        EvaChamferButton(
+                          label: 'EXPORT NOW // 出力',
+                          expanded: true,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          onTap: _isBusy ? null : _handleExport,
+                        )
+                      else
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _isBusy ? null : _handleExport,
+                            child: const Text('Export Now'),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -326,7 +349,11 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                                     p,
                                     summary?.savedFiles ?? const [],
                                   ),
-                          child: const Text('Choose Backup File'),
+                          child: Text(
+                            p.isAnime
+                                ? 'CHOOSE BACKUP FILE // 復元'
+                                : 'Choose Backup File',
+                          ),
                         ),
                       ),
                     ],
@@ -335,6 +362,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
               ],
             );
           },
+        ),
         ),
       ),
     );

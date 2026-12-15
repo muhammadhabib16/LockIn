@@ -6,6 +6,7 @@ import 'package:lockinapp/presentation/providers/notes_provider.dart';
 import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class HomeWidgetsScreen extends ConsumerWidget {
   const HomeWidgetsScreen({super.key});
@@ -29,12 +30,50 @@ class HomeWidgetsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
-          children: [
-            // Header
-            Row(
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: Container(
+          decoration: p.isAnime
+              ? null
+              : BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [p.periwinkleTint, p.canvas, p.mintTint],
+                  ),
+                ),
+          child: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+              children: [
+                // Header
+                if (p.isAnime)
+                  EvaTacticalHeader(
+                    telemetryPrefix: '端末表示 // WIDGETS',
+                    title: 'Home Widgets',
+                    onBack: () => Navigator.of(context).pop(),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: RhythmPalette.evaCard,
+                        border: Border.all(color: RhythmPalette.evaOrange),
+                      ),
+                      child: const Text(
+                        '4×2 HUD',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: RhythmPalette.evaOrange,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
@@ -102,16 +141,22 @@ class HomeWidgetsScreen extends ConsumerWidget {
 
             // Widget 1 — Streak & Quick Focus
             Text(
-              'Widget 1 — Streak & Quick Focus',
+              p.isAnime
+                  ? '|| WIDGET 01 — SYNC STREAK & FOCUS ||'
+                  : 'Widget 1 — Streak & Quick Focus',
               style: TextStyle(
+                fontFamily: p.isAnime ? 'monospace' : null,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: p.textMuted,
+                color: p.isAnime ? RhythmPalette.evaOrange : p.textMuted,
               ),
             ),
             const SizedBox(height: 8),
             RhythmCard(
               palette: p,
+              borderRadius: 22,
+              evaChamfer: 14,
+              evaBorderColor: RhythmPalette.evaOrange,
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
@@ -234,16 +279,20 @@ class HomeWidgetsScreen extends ConsumerWidget {
 
             // Widget 2 — Priority Tasks
             Text(
-              'Widget 2 — Priority Tasks',
+              p.isAnime
+                  ? '|| WIDGET 02 — PRIORITY DIRECTIVES ||'
+                  : 'Widget 2 — Priority Tasks',
               style: TextStyle(
+                fontFamily: p.isAnime ? 'monospace' : null,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: p.textMuted,
+                color: p.isAnime ? RhythmPalette.evaOrange : p.textMuted,
               ),
             ),
             const SizedBox(height: 8),
             RhythmCard(
               palette: p,
+              borderRadius: 22,
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -412,6 +461,8 @@ class HomeWidgetsScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+        ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/data/models/daily_stat_model.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class StreakGoalsScreen extends ConsumerStatefulWidget {
   const StreakGoalsScreen({super.key});
@@ -25,7 +26,9 @@ class _StreakGoalsScreenState extends ConsumerState<StreakGoalsScreen> {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: SafeArea(
         child: goalsAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => Center(child: Text('Error: $err')),
@@ -41,54 +44,61 @@ class _StreakGoalsScreenState extends ConsumerState<StreakGoalsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
               children: [
                 // Header
-                Row(
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: p.surfaceContainer,
-                          shape: BoxShape.circle,
-                          border: p.cardBorder,
-                          boxShadow: p.cardShadow,
-                        ),
-                        child: Icon(
-                          Icons.arrow_back_rounded,
-                          size: 20,
-                          color: p.onCanvas,
+                if (p.isAnime)
+                  EvaTacticalHeader(
+                    telemetryPrefix: '目標設定 // DIRECTIVES',
+                    title: 'Daily Streak Goals',
+                    onBack: () => Navigator.of(context).pop(),
+                  )
+                else
+                  Row(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: p.surfaceContainer,
+                            shape: BoxShape.circle,
+                            border: p.cardBorder,
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Icon(
+                            Icons.arrow_back_rounded,
+                            size: 20,
+                            color: p.onCanvas,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'Daily Streak Goals',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                color: p.onCanvas,
-                                letterSpacing: -0.25,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Daily Streak Goals',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.onCanvas,
+                                  letterSpacing: -0.25,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.local_fire_department_rounded,
-                            size: 22,
-                            color: RhythmPalette.peach,
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.local_fire_department_rounded,
+                              size: 22,
+                              color: RhythmPalette.peach,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 6),
                 Text(
                   'Choose what counts to keep your daily streak alive.',
@@ -99,15 +109,19 @@ class _StreakGoalsScreenState extends ConsumerState<StreakGoalsScreen> {
                 // Streak Rule Selector Card
                 RhythmCard(
                   palette: p,
+                  borderRadius: 22,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Streak Rule',
+                        p.isAnime ? '|| SYNC RULE PROTOCOL ||' : 'Streak Rule',
                         style: TextStyle(
-                          fontSize: 15,
+                          fontFamily: p.isAnime ? 'monospace' : null,
+                          fontSize: p.isAnime ? 13 : 15,
                           fontWeight: FontWeight.w700,
-                          color: p.onCanvas,
+                          color: p.isAnime
+                              ? RhythmPalette.evaOrange
+                              : p.onCanvas,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -273,10 +287,12 @@ class _StreakGoalsScreenState extends ConsumerState<StreakGoalsScreen> {
                 const SizedBox(height: 16),
 
                 // Save CTA
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _isSaving
+                if (p.isAnime)
+                  EvaChamferButton(
+                    label: 'SAVE DIRECTIVES // 承認',
+                    expanded: true,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    onTap: _isSaving
                         ? null
                         : () async {
                             setState(() => _isSaving = true);
@@ -284,20 +300,37 @@ class _StreakGoalsScreenState extends ConsumerState<StreakGoalsScreen> {
                                 .read(streakGoalsProvider.notifier)
                                 .saveConfig(cfg);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Daily streak goals saved!'),
-                                ),
-                              );
                               Navigator.of(context).pop();
                             }
                           },
-                    child: const Text('Save Streak Goals'),
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _isSaving
+                          ? null
+                          : () async {
+                              setState(() => _isSaving = true);
+                              await ref
+                                  .read(streakGoalsProvider.notifier)
+                                  .saveConfig(cfg);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Daily streak goals saved!'),
+                                  ),
+                                );
+                                Navigator.of(context).pop();
+                              }
+                            },
+                      child: const Text('Save Streak Goals'),
+                    ),
                   ),
-                ),
               ],
             );
           },
+        ),
         ),
       ),
     );

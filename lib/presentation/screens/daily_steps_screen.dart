@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/providers/wellness_provider.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class DailyStepsScreen extends ConsumerWidget {
   const DailyStepsScreen({super.key});
@@ -18,7 +19,9 @@ class DailyStepsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
+      body: EvaCrtBackground(
+        enabled: p.isAnime,
+        child: SafeArea(
         child: wellnessAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => Center(child: Text('Error loading steps: $err')),
@@ -32,90 +35,125 @@ class DailyStepsScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
               children: [
                 // Top App Bar
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () => Navigator.of(context).pop(),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: p.surfaceContainer,
-                              shape: BoxShape.circle,
-                              border: p.cardBorder,
-                              boxShadow: p.cardShadow,
-                            ),
-                            child: Icon(
-                              Icons.arrow_back_rounded,
-                              size: 20,
-                              color: p.onCanvas,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Daily Movement',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                            color: p.onCanvas,
-                            letterSpacing: -0.25,
-                          ),
-                        ),
-                      ],
-                    ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
+                if (p.isAnime)
+                  EvaTacticalHeader(
+                    telemetryPrefix: '生体活動 // BIOMETRICS',
+                    title: 'Daily Movement',
+                    accentColor: RhythmPalette.evaGreen,
+                    onBack: () => Navigator.of(context).pop(),
+                    trailing: InkWell(
                       onTap: w.hasPermission
                           ? notifier.refresh
                           : notifier.requestPermission,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
+                          horizontal: 8,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: w.hasPermission ? p.mintTint : p.peachTint,
-                          borderRadius: BorderRadius.circular(999),
+                          color: RhythmPalette.evaGreenTint,
+                          border: Border.all(color: RhythmPalette.evaGreen),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              w.hasPermission ? 'Step Sensor' : 'Connect',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                        child: Text(
+                          w.hasPermission ? 'HEALTH SYNC ✓' : 'CONNECT',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: RhythmPalette.onEvaGreenTint,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: p.surfaceContainer,
+                                shape: BoxShape.circle,
+                                border: p.cardBorder,
+                                boxShadow: p.cardShadow,
+                              ),
+                              child: Icon(
+                                Icons.arrow_back_rounded,
+                                size: 20,
+                                color: p.onCanvas,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Daily Movement',
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                              color: p.onCanvas,
+                              letterSpacing: -0.25,
+                            ),
+                          ),
+                        ],
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: w.hasPermission
+                            ? notifier.refresh
+                            : notifier.requestPermission,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: w.hasPermission ? p.mintTint : p.peachTint,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                w.hasPermission ? 'Health Connect' : 'Connect',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: w.hasPermission
+                                      ? p.onMintTint
+                                      : p.onPeachTint,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                w.hasPermission
+                                    ? Icons.check_rounded
+                                    : Icons.sensors_rounded,
+                                size: 13,
                                 color: w.hasPermission
                                     ? p.onMintTint
                                     : p.onPeachTint,
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              w.hasPermission
-                                  ? Icons.check_rounded
-                                  : Icons.sensors_rounded,
-                              size: 13,
-                              color: w.hasPermission
-                                  ? p.onMintTint
-                                  : p.onPeachTint,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 18),
 
                 // Hero Steps Progress Card
                 RhythmCard(
                   palette: p,
+                  borderRadius: 22,
+                  evaChamfer: 14,
+                  evaBorderColor: RhythmPalette.evaGreen,
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
@@ -333,6 +371,8 @@ class DailyStepsScreen extends ConsumerWidget {
                 // Digital vs Physical Balance Banner
                 RhythmCard(
                   palette: p,
+                  borderRadius: 22,
+                  evaLeftAccent: RhythmPalette.evaOrange,
                   backgroundColor: p.peachTint,
                   padding: const EdgeInsets.all(16),
                   child: Row(
@@ -383,6 +423,7 @@ class DailyStepsScreen extends ConsumerWidget {
               ],
             );
           },
+        ),
         ),
       ),
     );
