@@ -29,3 +29,21 @@ final recentFocusSessionsProvider =
     FutureProvider<List<FocusSessionModel>>((ref) async {
   return ref.read(streakRepositoryProvider).getRecentFocusSessions(limit: 15);
 });
+
+class StreakGoalsNotifier extends AsyncNotifier<StreakGoalsConfig> {
+  @override
+  Future<StreakGoalsConfig> build() async {
+    return ref.read(streakRepositoryProvider).loadGoalsConfig();
+  }
+
+  Future<void> saveConfig(StreakGoalsConfig config) async {
+    await ref.read(streakRepositoryProvider).saveGoalsConfig(config);
+    state = AsyncData(config);
+    ref.invalidate(streakProvider);
+  }
+}
+
+final streakGoalsProvider =
+    AsyncNotifierProvider<StreakGoalsNotifier, StreakGoalsConfig>(
+  StreakGoalsNotifier.new,
+);

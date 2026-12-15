@@ -1,11 +1,116 @@
+import 'dart:convert';
+
 import 'package:lockinapp/core/database/database_helper.dart';
 import 'package:lockinapp/data/models/daily_stat_model.dart';
 import 'package:lockinapp/data/models/focus_session_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class StreakRepository {
   StreakRepository(this._dbHelper);
 
+  static const String goalsPrefsKey = 'streak_goals_config_json';
+
   final DatabaseHelper _dbHelper;
+
+  Future<StreakGoalsConfig> loadGoalsConfig() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(goalsPrefsKey);
+    if (raw == null || raw.isEmpty) return const StreakGoalsConfig();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return StreakGoalsConfig.fromJson(decoded);
+      }
+    } catch (_) {}
+    return const StreakGoalsConfig();
+  }
+
+  Future<void> saveGoalsConfig(StreakGoalsConfig config) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(goalsPrefsKey, jsonEncode(config.toJson()));
+    await _recalculateTodayStreakStatus(config: config);
+  }
+
+  Future<void> updateTodayWellnessMetrics({
+    int? socialMediaMinutes,
+    int? dailySteps,
+  }) async {
+    final db = await _dbHelper.database;
+    final dateKey = formatDateKey(DateTime.now());
+    final existing = await db.query(
+      'daily_stats',
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+      limit: 1,
+    );
+    final config = await loadGoalsConfig();
+
+    if (existing.isEmpty) {
+      final stat = DailyStatModel(
+        dateKey: dateKey,
+        totalFocusMinutes: 0,
+        completedPomodoros: 0,
+        completedTasks: 0,
+        totalSocialMediaMinutes: socialMediaMinutes ?? 0,
+        dailySteps: dailySteps ?? 0,
+        isStreakMet: false,
+      );
+      await db.insert('daily_stats', {
+        'date_key': dateKey,
+        'total_focus_minutes': 0,
+        'completed_pomodoros': 0,
+        'completed_tasks': 0,
+        'total_social_media_minutes': stat.totalSocialMediaMinutes,
+        'daily_steps': stat.dailySteps,
+        'is_streak_met': config.isStreakMetFor(stat) ? 1 : 0,
+      });
+      return;
+    }
+
+    final current = DailyStatModel.fromMap(existing.first);
+    final updated = DailyStatModel(
+      dateKey: dateKey,
+      totalFocusMinutes: current.totalFocusMinutes,
+      completedPomodoros: current.completedPomodoros,
+      completedTasks: current.completedTasks,
+      totalSocialMediaMinutes:
+          socialMediaMinutes ?? current.totalSocialMediaMinutes,
+      dailySteps: dailySteps ?? current.dailySteps,
+      isStreakMet: current.isStreakMet,
+    );
+    await db.update(
+      'daily_stats',
+      {
+        'total_social_media_minutes': updated.totalSocialMediaMinutes,
+        'daily_steps': updated.dailySteps,
+        'is_streak_met': config.isStreakMetFor(updated) ? 1 : 0,
+      },
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+    );
+  }
+
+  Future<void> _recalculateTodayStreakStatus({
+    StreakGoalsConfig? config,
+  }) async {
+    final db = await _dbHelper.database;
+    final dateKey = formatDateKey(DateTime.now());
+    final existing = await db.query(
+      'daily_stats',
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+      limit: 1,
+    );
+    if (existing.isEmpty) return;
+    final cfg = config ?? await loadGoalsConfig();
+    final stat = DailyStatModel.fromMap(existing.first);
+    await db.update(
+      'daily_stats',
+      {'is_streak_met': cfg.isStreakMetFor(stat) ? 1 : 0},
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+    );
+  }
 
   Future<void> recordCompletedFocusSession({
     required int durationMinutes,
@@ -29,27 +134,44 @@ class StreakRepository {
       limit: 1,
     );
 
+    final config = await loadGoalsConfig();
     if (existing.isEmpty) {
+      final stat = DailyStatModel(
+        dateKey: dateKey,
+        totalFocusMinutes: durationMinutes,
+        completedPomodoros: 1,
+        completedTasks: 0,
+        isStreakMet: false,
+      );
       await db.insert('daily_stats', {
         'date_key': dateKey,
         'total_focus_minutes': durationMinutes,
         'completed_pomodoros': 1,
         'completed_tasks': 0,
-        'is_streak_met': 1,
+        'total_social_media_minutes': 0,
+        'daily_steps': 0,
+        'is_streak_met': config.isStreakMetFor(stat) ? 1 : 0,
       });
       return;
     }
 
-    final row = existing.first;
-    final currentMinutes = (row['total_focus_minutes'] as int?) ?? 0;
-    final currentPomodoros = (row['completed_pomodoros'] as int?) ?? 0;
+    final current = DailyStatModel.fromMap(existing.first);
+    final updated = DailyStatModel(
+      dateKey: dateKey,
+      totalFocusMinutes: current.totalFocusMinutes + durationMinutes,
+      completedPomodoros: current.completedPomodoros + 1,
+      completedTasks: current.completedTasks,
+      totalSocialMediaMinutes: current.totalSocialMediaMinutes,
+      dailySteps: current.dailySteps,
+      isStreakMet: current.isStreakMet,
+    );
 
     await db.update(
       'daily_stats',
       {
-        'total_focus_minutes': currentMinutes + durationMinutes,
-        'completed_pomodoros': currentPomodoros + 1,
-        'is_streak_met': 1,
+        'total_focus_minutes': updated.totalFocusMinutes,
+        'completed_pomodoros': updated.completedPomodoros,
+        'is_streak_met': config.isStreakMetFor(updated) ? 1 : 0,
       },
       where: 'date_key = ?',
       whereArgs: [dateKey],

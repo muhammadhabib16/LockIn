@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'lockin_productivity.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
 
   Database? _database;
 
@@ -42,6 +42,14 @@ class DatabaseHelper {
         if (oldVersion < 4) {
           await db.execute(
             'ALTER TABLE notes ADD COLUMN reminder_offset_minutes INTEGER',
+          );
+        }
+        if (oldVersion < 5) {
+          await db.execute(
+            'ALTER TABLE daily_stats ADD COLUMN total_social_media_minutes INTEGER DEFAULT 0',
+          );
+          await db.execute(
+            'ALTER TABLE daily_stats ADD COLUMN daily_steps INTEGER DEFAULT 0',
           );
         }
       },
@@ -85,6 +93,8 @@ class DatabaseHelper {
             total_focus_minutes INTEGER DEFAULT 0,
             completed_pomodoros INTEGER DEFAULT 0,
             completed_tasks INTEGER DEFAULT 0,
+            total_social_media_minutes INTEGER DEFAULT 0,
+            daily_steps INTEGER DEFAULT 0,
             is_streak_met INTEGER DEFAULT 0
           )
         ''');

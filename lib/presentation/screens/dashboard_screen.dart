@@ -13,6 +13,7 @@ import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/calendar_screen.dart';
 import 'package:lockinapp/presentation/screens/main_shell_screen.dart';
 import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart';
+import 'package:lockinapp/presentation/screens/streak_goals_screen.dart';
 import 'package:lockinapp/presentation/screens/theme_settings_screen.dart';
 import 'package:lockinapp/presentation/widgets/streak_badge.dart';
 
@@ -236,7 +237,7 @@ class DashboardScreen extends ConsumerWidget {
             orElse: () => const SizedBox.shrink(),
           ),
 
-          // Hero Card: Productivity Streak
+          // Hero Card: Productivity Streak (tap to customize Daily Streak Goals)
           StreakBadgeCard(
             summary: streakAsync.value ??
                 StreakSummary(
@@ -249,6 +250,13 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ),
             palette: p,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const StreakGoalsScreen(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 16),
 

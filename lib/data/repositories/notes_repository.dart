@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:lockinapp/core/database/database_helper.dart';
 import 'package:lockinapp/data/models/category_model.dart';
+import 'package:lockinapp/data/models/daily_stat_model.dart';
 import 'package:lockinapp/data/models/note_model.dart';
+import 'package:lockinapp/data/repositories/streak_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class NotesRepository {
@@ -219,29 +221,47 @@ class NotesRepository {
       limit: 1,
     );
 
+    final streakRepo = StreakRepository(_dbHelper);
+    final goalsConfig = await streakRepo.loadGoalsConfig();
+
     if (existing.isEmpty) {
       final completedTasks = delta > 0 ? delta : 0;
+      final stat = DailyStatModel(
+        dateKey: dateKey,
+        totalFocusMinutes: 0,
+        completedPomodoros: 0,
+        completedTasks: completedTasks,
+        isStreakMet: false,
+      );
       await db.insert('daily_stats', {
         'date_key': dateKey,
         'total_focus_minutes': 0,
         'completed_pomodoros': 0,
         'completed_tasks': completedTasks,
-        'is_streak_met': completedTasks > 0 ? 1 : 0,
+        'total_social_media_minutes': 0,
+        'daily_steps': 0,
+        'is_streak_met': goalsConfig.isStreakMetFor(stat) ? 1 : 0,
       });
       return;
     }
 
-    final row = existing.first;
-    final currentTasks = (row['completed_tasks'] as int?) ?? 0;
-    final currentPomodoros = (row['completed_pomodoros'] as int?) ?? 0;
-    final nextTasks = (currentTasks + delta).clamp(0, 999999);
-    final streakMet = (nextTasks > 0 || currentPomodoros > 0) ? 1 : 0;
+    final current = DailyStatModel.fromMap(existing.first);
+    final nextTasks = (current.completedTasks + delta).clamp(0, 999999);
+    final updated = DailyStatModel(
+      dateKey: dateKey,
+      totalFocusMinutes: current.totalFocusMinutes,
+      completedPomodoros: current.completedPomodoros,
+      completedTasks: nextTasks,
+      totalSocialMediaMinutes: current.totalSocialMediaMinutes,
+      dailySteps: current.dailySteps,
+      isStreakMet: current.isStreakMet,
+    );
 
     await db.update(
       'daily_stats',
       {
         'completed_tasks': nextTasks,
-        'is_streak_met': streakMet,
+        'is_streak_met': goalsConfig.isStreakMetFor(updated) ? 1 : 0,
       },
       where: 'date_key = ?',
       whereArgs: [dateKey],

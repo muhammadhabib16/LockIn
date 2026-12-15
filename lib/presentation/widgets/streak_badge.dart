@@ -7,10 +7,12 @@ class StreakBadgeCard extends StatelessWidget {
     super.key,
     required this.summary,
     required this.palette,
+    this.onTap,
   });
 
   final StreakSummary summary;
   final RhythmPalette palette;
+  final VoidCallback? onTap;
 
   static const List<String> _dayLabels = [
     'Mon',
@@ -29,6 +31,7 @@ class StreakBadgeCard extends StatelessWidget {
 
     return RhythmCard(
       palette: palette,
+      onTap: onTap,
       padding: const EdgeInsets.all(18),
       gradient: LinearGradient(
         begin: Alignment.topLeft,
