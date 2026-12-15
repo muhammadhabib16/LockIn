@@ -113,48 +113,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         alignment: Alignment.center,
                         children: [
                           Container(
-                            width: 96,
-                            height: 96,
+                            width: 112,
+                            height: 112,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(28),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  RhythmPalette.mint,
-                                  RhythmPalette.periwinkle,
-                                ],
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: p.isAnime ? p.inkOutline : p.borderSubtle,
+                                width: p.isAnime ? 2.5 : 1.0,
                               ),
-                              border: p.isAnime
-                                  ? Border.all(color: p.inkOutline, width: 2.5)
-                                  : null,
                               boxShadow: [
                                 BoxShadow(
                                   color: RhythmPalette.periwinkle
-                                      .withValues(alpha: 0.28),
+                                      .withValues(alpha: 0.24),
                                   blurRadius: 24,
                                   offset: const Offset(0, 10),
                                 ),
                               ],
                             ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: const [
-                                Icon(
-                                  Icons.hourglass_top_rounded,
-                                  size: 44,
-                                  color: Colors.white,
-                                ),
-                                Positioned(
-                                  top: 12,
-                                  right: 12,
-                                  child: Icon(
-                                    Icons.auto_awesome_rounded,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
+                            clipBehavior: Clip.antiAlias,
+                            child: Image.asset(
+                              'assets/images/lockin_logo.png',
+                              fit: BoxFit.cover,
                             ),
                           ),
                           if (p.isAnime)

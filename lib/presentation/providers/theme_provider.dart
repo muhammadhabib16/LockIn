@@ -18,10 +18,10 @@ enum AppThemeStyle {
 }
 
 enum AppAccentPreset {
-  periwinkle('periwinkle', Color(0xFF818CF8), Color(0xFF1E1B4B)),
-  mint('mint', Color(0xFF34D399), Color(0xFF022C22)),
-  peach('peach', Color(0xFFFB923C), Color(0xFF431407)),
-  sakura('sakura', Color(0xFFF472B6), Color(0xFF500724));
+  periwinkle('periwinkle', Color(0xFF5C749E), Color(0xFFF7FAFD)),
+  mint('mint', Color(0xFF5A9987), Color(0xFF071D17)),
+  peach('peach', Color(0xFFC49668), Color(0xFF1F1205)),
+  sakura('sakura', Color(0xFFB0759A), Color(0xFF1F0817));
 
   const AppAccentPreset(this.storageValue, this.color, this.onColor);
   final String storageValue;

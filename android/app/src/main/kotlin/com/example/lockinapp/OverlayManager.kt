@@ -369,12 +369,12 @@ class OverlayManager(private val context: Context) {
         val isAnime = themeStyle == "anime"
         val density = context.resources.displayMetrics.density
 
-        val inkColor = if (isDark) Color.parseColor("#4B526E") else Color.parseColor("#2D3248")
-        val subtleBorder = if (isDark) Color.parseColor("#2B3040") else Color.parseColor("#ECEEF5")
-        val surfaceColor = if (isDark) Color.parseColor("#1E222E") else Color.parseColor("#FFFFFF")
-        val insetColor = if (isDark) Color.parseColor("#252A38") else Color.parseColor("#F1F4F9")
-        val textPrimary = if (isDark) Color.parseColor("#F1F3F9") else Color.parseColor("#1F2430")
-        val textMuted = if (isDark) Color.parseColor("#9CA3AF") else Color.parseColor("#5B6270")
+        val inkColor = if (isDark) Color.parseColor("#3C4456") else Color.parseColor("#3E4556")
+        val subtleBorder = if (isDark) Color.parseColor("#232936") else Color.parseColor("#E2E5EC")
+        val surfaceColor = if (isDark) Color.parseColor("#161B24") else Color.parseColor("#FFFFFF")
+        val insetColor = if (isDark) Color.parseColor("#1E2430") else Color.parseColor("#EBEEF4")
+        val textPrimary = if (isDark) Color.parseColor("#E2E6F0") else Color.parseColor("#1A1E28")
+        val textMuted = if (isDark) Color.parseColor("#8D95A5") else Color.parseColor("#5A6272")
 
         val root = view.findViewById<FrameLayout>(R.id.overlayRoot)
         val mascotFrame = view.findViewById<FrameLayout>(R.id.mascotBadgeFrame)

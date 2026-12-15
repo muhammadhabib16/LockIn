@@ -15,65 +15,65 @@ class RhythmPalette {
   final Color accent;
   final Color onAccent;
 
-  // Brand Accents
-  static const Color mint = Color(0xFF34D399);
-  static const Color onMint = Color(0xFF022C22);
-  static const Color peach = Color(0xFFFB923C);
-  static const Color onPeach = Color(0xFF431407);
-  static const Color periwinkle = Color(0xFF818CF8);
-  static const Color onPeriwinkle = Color(0xFF1E1B4B);
-  static const Color sky = Color(0xFF60A5FA);
-  static const Color onSky = Color(0xFF0C192C);
-  static const Color coral = Color(0xFFF87171);
-  static const Color onCoral = Color(0xFF450A0A);
-  static const Color sakura = Color(0xFFF472B6);
-  static const Color onSakura = Color(0xFF500724);
+  // Brand Accents (docs/UI baru muted slate-luxe palette)
+  static const Color mint = Color(0xFF5A9987);
+  static const Color onMint = Color(0xFF071D17);
+  static const Color peach = Color(0xFFC49668);
+  static const Color onPeach = Color(0xFF1F1205);
+  static const Color periwinkle = Color(0xFF5C749E);
+  static const Color onPeriwinkle = Color(0xFFF7FAFD);
+  static const Color sky = Color(0xFF6B93BD);
+  static const Color onSky = Color(0xFF091624);
+  static const Color coral = Color(0xFFC27078);
+  static const Color onCoral = Color(0xFF21080B);
+  static const Color sakura = Color(0xFFB0759A);
+  static const Color onSakura = Color(0xFF1F0817);
 
   // Canvas & Surfaces
-  Color get canvas => isDark ? const Color(0xFF141720) : const Color(0xFFF8F9FC);
+  Color get canvas => isDark ? const Color(0xFF0F131A) : const Color(0xFFF4F5F8);
   Color get onCanvas =>
-      isDark ? const Color(0xFFF1F3F9) : const Color(0xFF1F2430);
+      isDark ? const Color(0xFFE2E6F0) : const Color(0xFF1A1E28);
   Color get surfaceContainer =>
-      isDark ? const Color(0xFF1E222E) : const Color(0xFFFFFFFF);
+      isDark ? const Color(0xFF161B24) : const Color(0xFFFFFFFF);
   Color get surfaceInset =>
-      isDark ? const Color(0xFF252A38) : const Color(0xFFF1F4F9);
+      isDark ? const Color(0xFF1E2430) : const Color(0xFFEBEEF4);
   Color get borderSubtle =>
-      isDark ? const Color(0xFF2B3040) : const Color(0xFFECEEF5);
+      isDark ? const Color(0xFF232936) : const Color(0xFFE2E5EC);
   Color get textMuted =>
-      isDark ? const Color(0xFF9CA3AF) : const Color(0xFF5B6270);
+      isDark ? const Color(0xFF8D95A5) : const Color(0xFF5A6272);
   Color get inkOutline =>
-      isDark ? const Color(0xFF4B526E) : const Color(0xFF2D3248);
+      isDark ? const Color(0xFF3C4456) : const Color(0xFF3E4556);
 
-  // Pastel Tints
+  // Muted Pastel Tints
   Color get mintTint =>
-      isDark ? const Color(0xFF064E3B) : const Color(0xFFD1FAE5);
+      isDark ? const Color(0xFF142923) : const Color(0xFFE4F1ED);
   Color get onMintTint =>
-      isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46);
+      isDark ? const Color(0xFF88C5B2) : const Color(0xFF174B3D);
 
   Color get peachTint =>
-      isDark ? const Color(0xFF431407) : const Color(0xFFFFEDD5);
+      isDark ? const Color(0xFF2A2016) : const Color(0xFFF5ECE3);
   Color get onPeachTint =>
-      isDark ? const Color(0xFFFDBA74) : const Color(0xFF9A3412);
+      isDark ? const Color(0xFFD8B088) : const Color(0xFF6B421A);
 
   Color get periwinkleTint =>
-      isDark ? const Color(0xFF1E1B4B) : const Color(0xFFE0E7FF);
+      isDark ? const Color(0xFF1A2233) : const Color(0xFFE7ECF5);
   Color get onPeriwinkleTint =>
-      isDark ? const Color(0xFFC7D2FE) : const Color(0xFF3730A3);
+      isDark ? const Color(0xFFA8BCE0) : const Color(0xFF2A3F66);
 
   Color get skyTint =>
-      isDark ? const Color(0xFF172554) : const Color(0xFFDBEAFE);
+      isDark ? const Color(0xFF162230) : const Color(0xFFE6EEF7);
   Color get onSkyTint =>
-      isDark ? const Color(0xFFBFDBFE) : const Color(0xFF1E40AF);
+      isDark ? const Color(0xFF9BBCE0) : const Color(0xFF1D4269);
 
   Color get coralTint =>
-      isDark ? const Color(0xFF450A0A) : const Color(0xFFFEE2E2);
+      isDark ? const Color(0xFF2B191D) : const Color(0xFFF6E8EA);
   Color get onCoralTint =>
-      isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B);
+      isDark ? const Color(0xFFDDA0A6) : const Color(0xFF732830);
 
   Color get sakuraTint =>
-      isDark ? const Color(0xFF500724) : const Color(0xFFFCE7F3);
+      isDark ? const Color(0xFF281B25) : const Color(0xFFF3EAF0);
   Color get onSakuraTint =>
-      isDark ? const Color(0xFFF9A8D4) : const Color(0xFF9D174D);
+      isDark ? const Color(0xFFCFA3C4) : const Color(0xFF662A4F);
 
   Border get cardBorder => Border.all(
         color: isAnime ? inkOutline : borderSubtle,
@@ -200,7 +200,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(
             color: isAnime ? p.inkOutline : p.borderSubtle,
             width: isAnime ? 2.0 : 1.0,
@@ -269,7 +269,7 @@ class RhythmCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.gradient,
     this.backgroundColor,
-    this.borderRadius = 20,
+    this.borderRadius = 16,
     this.onTap,
   });
 
