@@ -114,6 +114,32 @@ class CalendarNotifier extends AsyncNotifier<CalendarState> {
         );
     await refresh();
   }
+
+  Future<bool> updateEvent({
+    required String eventId,
+    required String title,
+    String description = '',
+    required DateTime start,
+    required DateTime end,
+    bool allDay = false,
+  }) async {
+    final ok = await ref.read(calendarBridgeProvider).updateEvent(
+          eventId: eventId,
+          title: title,
+          description: description,
+          start: start,
+          end: end,
+          allDay: allDay,
+        );
+    await refresh();
+    return ok;
+  }
+
+  Future<bool> deleteEvent(String eventId) async {
+    final ok = await ref.read(calendarBridgeProvider).deleteEvent(eventId);
+    await refresh();
+    return ok;
+  }
 }
 
 final calendarProvider = AsyncNotifierProvider<CalendarNotifier, CalendarState>(

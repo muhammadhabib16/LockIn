@@ -163,4 +163,35 @@ class CalendarHelper(private val context: Context) {
         val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
         return uri?.lastPathSegment
     }
+
+    fun updateEvent(
+        eventId: Long,
+        title: String,
+        description: String,
+        startMs: Long,
+        endMs: Long,
+        allDay: Boolean
+    ): Boolean {
+        if (!hasPermissions()) return false
+
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.TITLE, title)
+            put(CalendarContract.Events.DESCRIPTION, description)
+            put(CalendarContract.Events.DTSTART, startMs)
+            put(CalendarContract.Events.DTEND, endMs)
+            put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
+            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+        }
+
+        val updateUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        val rows = context.contentResolver.update(updateUri, values, null, null)
+        return rows > 0
+    }
+
+    fun deleteEvent(eventId: Long): Boolean {
+        if (!hasPermissions()) return false
+        val deleteUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        val rows = context.contentResolver.delete(deleteUri, null, null)
+        return rows > 0
+    }
 }

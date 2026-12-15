@@ -66,6 +66,36 @@ class CalendarBridge {
       },
     );
   }
+
+  Future<bool> updateEvent({
+    required String eventId,
+    required String title,
+    String description = '',
+    required DateTime start,
+    required DateTime end,
+    bool allDay = false,
+  }) async {
+    final result = await _channel.invokeMethod<bool>(
+      'updateEvent',
+      {
+        'eventId': eventId,
+        'title': title,
+        'description': description,
+        'startMs': start.millisecondsSinceEpoch,
+        'endMs': end.millisecondsSinceEpoch,
+        'allDay': allDay,
+      },
+    );
+    return result ?? false;
+  }
+
+  Future<bool> deleteEvent(String eventId) async {
+    final result = await _channel.invokeMethod<bool>(
+      'deleteEvent',
+      {'eventId': eventId},
+    );
+    return result ?? false;
+  }
 }
 
 final calendarBridgeProvider = Provider<CalendarBridge>((ref) {

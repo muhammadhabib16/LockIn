@@ -5,7 +5,9 @@ import 'package:lockinapp/data/models/calendar_event_model.dart';
 import 'package:lockinapp/data/models/schedule_model.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/calendar_provider.dart';
+import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
+import 'package:lockinapp/presentation/screens/main_shell_screen.dart';
 
 class _TimelineEntry {
   const _TimelineEntry({
@@ -379,6 +381,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   : _CalendarEventTimelineBlock(
                                       event: entry.event!,
                                       palette: p,
+                                      onTap: () => _showEventDetailSheet(
+                                        context,
+                                        p,
+                                        entry.event!,
+                                        calState.calendars,
+                                      ),
                                     ),
                             ),
                           ],
@@ -664,6 +672,65 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     result.sort((a, b) => a.sortMinutes.compareTo(b.sortMinutes));
     return result;
+  }
+
+  Future<void> _showEventDetailSheet(
+    BuildContext context,
+    RhythmPalette p,
+    CalendarEventModel event,
+    List<DeviceCalendarModel> calendars,
+  ) async {
+    DeviceCalendarModel? matchedCal;
+    for (final c in calendars) {
+      if (c.id == event.calendarId) {
+        matchedCal = c;
+        break;
+      }
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => _EventDetailEditSheet(
+        palette: p,
+        event: event,
+        calendar: matchedCal,
+        onStartFocus: () async {
+          final pomoNotifier = ref.read(pomodoroProvider.notifier);
+          pomoNotifier.setSessionLabel(event.title);
+          if (!ref.read(pomodoroProvider).isRunning) {
+            await pomoNotifier.start();
+          }
+          ref.read(mainTabProvider.notifier).setTab(1);
+          if (context.mounted) {
+            Navigator.of(context).pop();
+          }
+        },
+        onSave: ({
+          required String title,
+          required String description,
+          required DateTime start,
+          required DateTime end,
+          required bool allDay,
+        }) async {
+          await ref.read(calendarProvider.notifier).updateEvent(
+                eventId: event.id,
+                title: title,
+                description: description,
+                start: start,
+                end: end,
+                allDay: allDay,
+              );
+        },
+        onDelete: () async {
+          await ref.read(calendarProvider.notifier).deleteEvent(event.id);
+        },
+      ),
+    );
   }
 
   Future<void> _showAddEventSheet(
@@ -1034,61 +1101,586 @@ class _CalendarEventTimelineBlock extends StatelessWidget {
   const _CalendarEventTimelineBlock({
     required this.event,
     required this.palette,
+    required this.onTap,
   });
 
   final CalendarEventModel event;
   final RhythmPalette palette;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.skyTint,
-        borderRadius: BorderRadius.circular(20),
-        border: palette.isAnime
-            ? Border.all(color: palette.inkOutline, width: 1.5)
-            : null,
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.skyTint,
+          borderRadius: BorderRadius.circular(20),
+          border: palette.isAnime
+              ? Border.all(color: palette.inkOutline, width: 1.5)
+              : null,
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              Container(
+                width: 5,
+                decoration: BoxDecoration(
+                  color: RhythmPalette.sky,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      event.title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: palette.onSkyTint,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${event.formattedTimeRange} • Google Calendar',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.onSkyTint,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: palette.onSkyTint.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
       ),
-      child: IntrinsicHeight(
-        child: Row(
+    );
+  }
+}
+
+class _EventDetailEditSheet extends StatefulWidget {
+  const _EventDetailEditSheet({
+    required this.palette,
+    required this.event,
+    required this.onStartFocus,
+    required this.onSave,
+    required this.onDelete,
+    this.calendar,
+  });
+
+  final RhythmPalette palette;
+  final CalendarEventModel event;
+  final DeviceCalendarModel? calendar;
+  final Future<void> Function() onStartFocus;
+  final Future<void> Function({
+    required String title,
+    required String description,
+    required DateTime start,
+    required DateTime end,
+    required bool allDay,
+  }) onSave;
+  final Future<void> Function() onDelete;
+
+  @override
+  State<_EventDetailEditSheet> createState() => _EventDetailEditSheetState();
+}
+
+class _EventDetailEditSheetState extends State<_EventDetailEditSheet> {
+  static const List<String> _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  static const List<String> _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  late final TextEditingController _titleController;
+  late final TextEditingController _descController;
+  late DateTime _selectedDate;
+  late TimeOfDay _startTime;
+  late TimeOfDay _endTime;
+  late bool _allDay;
+  bool _isEditing = false;
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.event.title);
+    _descController = TextEditingController(text: widget.event.description);
+    _selectedDate = DateTime(
+      widget.event.start.year,
+      widget.event.start.month,
+      widget.event.start.day,
+    );
+    _startTime = TimeOfDay.fromDateTime(widget.event.start);
+    _endTime = TimeOfDay.fromDateTime(widget.event.end);
+    _allDay = widget.event.allDay;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  String _durationLabel() {
+    if (widget.event.allDay) return 'All day';
+    final diffMin =
+        widget.event.end.difference(widget.event.start).inMinutes.clamp(0, 14400);
+    if (diffMin >= 60) {
+      final h = diffMin ~/ 60;
+      final m = diffMin % 60;
+      return m > 0 ? '${h}h ${m}m' : '${h}h';
+    }
+    return '${diffMin}m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final ev = widget.event;
+    final dateHeader =
+        '${_weekdays[ev.start.weekday - 1]}, ${_months[ev.start.month - 1]} ${ev.start.day}';
+    final accountLabel = widget.calendar != null &&
+            widget.calendar!.accountName.isNotEmpty
+        ? 'Google Calendar • ${widget.calendar!.accountName}'
+        : 'Google Calendar';
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 5,
-              decoration: BoxDecoration(
-                color: RhythmPalette.sky,
-                borderRadius: BorderRadius.circular(999),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.borderSubtle,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    event.title,
+            const SizedBox(height: 16),
+
+            // Header Row
+            Row(
+              children: [
+                Container(
+                  width: 5,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: RhythmPalette.sky,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _isEditing ? 'Edit Calendar Event' : ev.title,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: palette.onSkyTint,
+                      color: p.onCanvas,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${event.formattedTimeRange} • Google Calendar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.onSkyTint,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _isBusy
+                      ? null
+                      : () => setState(() => _isEditing = !_isEditing),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: p.periwinkleTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      _isEditing ? Icons.close_rounded : Icons.edit_rounded,
+                      size: 18,
+                      color: p.onPeriwinkleTint,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _isBusy ? null : _confirmDelete,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: p.coralTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: p.onCoralTint,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Account Badge
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: p.skyTint,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: RhythmPalette.sky,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      accountLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: p.onSkyTint,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+
+            if (!_isEditing) ...[
+              // View Mode Inset Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: p.surfaceInset,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 18,
+                          color: RhythmPalette.sky,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '$dateHeader • ${ev.formattedTimeRange} (${_durationLabel()})',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: p.onCanvas,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (ev.description.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.notes_rounded,
+                            size: 18,
+                            color: p.textMuted,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              ev.description,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: p.onCanvas,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (ev.location.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 18,
+                            color: RhythmPalette.peach,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              ev.location,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: p.onCanvas,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Start Focus for This CTA
+              SizedBox(
+                width: double.infinity,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _isBusy
+                      ? null
+                      : () async {
+                          Navigator.of(context).pop();
+                          await widget.onStartFocus();
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    decoration: BoxDecoration(
+                      color: p.mintTint,
+                      borderRadius: BorderRadius.circular(999),
+                      border: p.isAnime
+                          ? Border.all(color: p.inkOutline, width: 1.5)
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.play_arrow_rounded,
+                          size: 20,
+                          color: p.onMintTint,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Start Focus for This',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.onMintTint,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ] else ...[
+              // Edit Mode
+              TextField(
+                controller: _titleController,
+                decoration: const InputDecoration(hintText: 'Event title'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _descController,
+                maxLines: 2,
+                decoration: const InputDecoration(hintText: 'Notes (optional)'),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _allDay,
+                onChanged: (v) => setState(() => _allDay = v),
+                title: const Text('All-day event'),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _selectedDate = picked);
+                        }
+                      },
+                      child: Text(
+                        '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                      ),
+                    ),
+                  ),
+                  if (!_allDay) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final s = await showTimePicker(
+                            context: context,
+                            initialTime: _startTime,
+                          );
+                          if (s == null || !context.mounted) return;
+                          final e = await showTimePicker(
+                            context: context,
+                            initialTime: _endTime,
+                          );
+                          if (!mounted) return;
+                          setState(() {
+                            _startTime = s;
+                            if (e != null) _endTime = e;
+                          });
+                        },
+                        child: Text(
+                          '${_startTime.format(context)} - ${_endTime.format(context)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: RhythmPalette.coral,
+                        side: const BorderSide(color: RhythmPalette.coral),
+                      ),
+                      onPressed: _isBusy ? null : _confirmDelete,
+                      child: const Text('Delete Event'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _isBusy ? null : _handleSave,
+                      child: const Text('Save Changes'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _handleSave() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) return;
+    setState(() => _isBusy = true);
+    FocusScope.of(context).unfocus();
+
+    final startDt = _allDay
+        ? DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day)
+        : DateTime(
+            _selectedDate.year,
+            _selectedDate.month,
+            _selectedDate.day,
+            _startTime.hour,
+            _startTime.minute,
+          );
+    var endDt = _allDay
+        ? startDt.add(const Duration(days: 1))
+        : DateTime(
+            _selectedDate.year,
+            _selectedDate.month,
+            _selectedDate.day,
+            _endTime.hour,
+            _endTime.minute,
+          );
+    if (!endDt.isAfter(startDt)) {
+      endDt = startDt.add(const Duration(hours: 1));
+    }
+
+    await widget.onSave(
+      title: title,
+      description: _descController.text.trim(),
+      start: startDt,
+      end: endDt,
+      allDay: _allDay,
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete Event?'),
+        content: Text(
+          'Remove "${widget.event.title}" from your Google Calendar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      setState(() => _isBusy = true);
+      await widget.onDelete();
+      if (mounted) Navigator.of(context).pop();
+    }
   }
 }
 

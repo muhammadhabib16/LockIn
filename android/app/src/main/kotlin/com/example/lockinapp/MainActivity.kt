@@ -160,6 +160,53 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "updateEvent" -> {
+                    val eventId = call.argument<String>("eventId")?.toLongOrNull()
+                    val title = call.argument<String>("title") ?: ""
+                    val description = call.argument<String>("description") ?: ""
+                    val startMs = (call.argument<Number>("startMs"))?.toLong() ?: 0L
+                    val endMs = (call.argument<Number>("endMs"))?.toLong() ?: 0L
+                    val allDay = call.argument<Boolean>("allDay") ?: false
+
+                    if (eventId == null || title.isBlank()) {
+                        result.error("INVALID_ARGS", "eventId dan title wajib diisi", null)
+                        return@setMethodCallHandler
+                    }
+                    backgroundExecutor.execute {
+                        try {
+                            val updated = calendarHelper.updateEvent(
+                                eventId = eventId,
+                                title = title,
+                                description = description,
+                                startMs = startMs,
+                                endMs = endMs,
+                                allDay = allDay
+                            )
+                            mainHandler.post { result.success(updated) }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                result.error("CALENDAR_UPDATE_ERROR", e.message, null)
+                            }
+                        }
+                    }
+                }
+                "deleteEvent" -> {
+                    val eventId = call.argument<String>("eventId")?.toLongOrNull()
+                    if (eventId == null) {
+                        result.error("INVALID_ARGS", "eventId wajib diisi", null)
+                        return@setMethodCallHandler
+                    }
+                    backgroundExecutor.execute {
+                        try {
+                            val deleted = calendarHelper.deleteEvent(eventId)
+                            mainHandler.post { result.success(deleted) }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                result.error("CALENDAR_DELETE_ERROR", e.message, null)
+                            }
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
