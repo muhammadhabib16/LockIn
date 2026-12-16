@@ -212,24 +212,52 @@ class _NavPillItem extends StatelessWidget {
         isEva ? RhythmPalette.onEvaOrangeTint : palette.onPeriwinkleTint;
     final inactiveFg = isEva ? RhythmPalette.evaMuted : palette.textMuted;
 
+    if (isEva) {
+      return Expanded(
+        child: EvaParallelogramBox(
+          skew: 6.0,
+          fillColor: isSelected ? activeBg : Colors.transparent,
+          borderColor: isSelected ? RhythmPalette.evaOrange : Colors.transparent,
+          tipAccentColor: isSelected ? RhythmPalette.evaGreen : null,
+          borderWidth: 1.4,
+          glow: isSelected,
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                size: 19,
+                color: isSelected ? activeFg : inactiveFg,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? activeFg : inactiveFg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(isEva ? 0 : 999),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(vertical: 5),
           decoration: BoxDecoration(
             color: isSelected ? activeBg : Colors.transparent,
-            borderRadius: isEva ? null : BorderRadius.circular(999),
-            border: isEva
-                ? Border.all(
-                    color: isSelected
-                        ? RhythmPalette.evaOrange
-                        : Colors.transparent,
-                    width: 1.5,
-                  )
-                : null,
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

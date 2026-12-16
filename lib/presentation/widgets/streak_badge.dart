@@ -102,16 +102,16 @@ class StreakBadgeCard extends StatelessWidget {
                 children: [
                   const EvaTacticalEmblem(size: 62),
                   Positioned(
-                    right: -5,
+                    right: -6,
                     bottom: -5,
-                    child: Container(
+                    child: EvaParallelogramBox(
+                      skew: 4.5,
+                      fillColor: RhythmPalette.evaOrange,
+                      borderColor: RhythmPalette.evaCanvas,
+                      borderWidth: 1.0,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 5,
                         vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: RhythmPalette.evaOrange,
-                        border: Border.all(color: RhythmPalette.evaCanvas),
                       ),
                       child: const Text(
                         'UNIT-00',
@@ -191,7 +191,7 @@ class StreakBadgeCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // 7-Day MAGI Segmented Phosphor Telemetry Bars
+          // 7-Day MAGI Segmented Phosphor Parallelogram Telemetry Bars
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: summary.last7Days.map((dayStat) {
@@ -201,33 +201,25 @@ class StreakBadgeCard extends StatelessWidget {
 
               return Column(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: isToday && !isMet
-                          ? RhythmPalette.evaOrange
-                          : (isMet
-                              ? RhythmPalette.evaGreenTint
-                              : RhythmPalette.evaInset),
-                      border: Border.all(
-                        color: isToday && !isMet
-                            ? RhythmPalette.onEvaOrangeTint
-                            : (isMet
-                                ? RhythmPalette.evaGreen
-                                : RhythmPalette.evaLine),
-                        width: 1.5,
-                      ),
-                      boxShadow: isToday && !isMet
-                          ? [
-                              BoxShadow(
-                                color: RhythmPalette.evaOrange
-                                    .withValues(alpha: 0.55),
-                                blurRadius: 12,
-                              ),
-                            ]
-                          : null,
-                    ),
+                  EvaParallelogramBox(
+                    skew: 6.0,
+                    width: 35,
+                    height: 30,
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.center,
+                    glow: isToday || isMet,
+                    fillColor: isToday && !isMet
+                        ? RhythmPalette.evaOrange
+                        : (isMet
+                            ? RhythmPalette.evaGreenTint
+                            : RhythmPalette.evaInset),
+                    borderColor: isToday && !isMet
+                        ? RhythmPalette.onEvaOrangeTint
+                        : (isMet
+                            ? RhythmPalette.evaGreen
+                            : RhythmPalette.evaLine),
+                    tipAccentColor: isMet ? RhythmPalette.evaOrange : null,
+                    borderWidth: 1.5,
                     child: isToday && !isMet
                         ? const Icon(
                             Icons.bolt_rounded,
@@ -240,9 +232,9 @@ class StreakBadgeCard extends StatelessWidget {
                                 size: 16,
                                 color: RhythmPalette.onEvaGreenTint,
                               )
-                            : null),
+                            : const SizedBox.shrink()),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   Text(
                     _dayLabelsEva[weekdayIndex],
                     style: TextStyle(

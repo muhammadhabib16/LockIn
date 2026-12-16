@@ -72,7 +72,27 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                 EvaTacticalHeader(
                   telemetryPrefix: 'A.T. FIELD // 絶対恐怖領域',
                   title: 'App Blocker',
-                  trailing: InkWell(
+                  trailing: EvaParallelogramBox(
+                    skew: 6.5,
+                    fillColor: !config.isBlockerActive
+                        ? RhythmPalette.evaInset
+                        : (isServiceReady
+                            ? RhythmPalette.evaGreenTint
+                            : RhythmPalette.evaRedTint),
+                    borderColor: !config.isBlockerActive
+                        ? RhythmPalette.evaLine
+                        : (isServiceReady
+                            ? RhythmPalette.evaGreen
+                            : RhythmPalette.evaRed),
+                    tipAccentColor: config.isBlockerActive && isServiceReady
+                        ? RhythmPalette.evaOrange
+                        : null,
+                    glow: config.isBlockerActive && isServiceReady,
+                    borderWidth: 1.5,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
                     onTap: () {
                       if (!config.isBlockerActive && !isServiceReady) {
                         Navigator.of(context).push(
@@ -84,42 +104,19 @@ class _BlockerSettingsScreenState extends ConsumerState<BlockerSettingsScreen> {
                       }
                       controller.toggleBlockerActive(!config.isBlockerActive);
                     },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
+                    child: Text(
+                      !config.isBlockerActive
+                          ? 'STANDBY'
+                          : (isServiceReady ? 'ACTIVE / 稼働中' : 'SETUP REQ'),
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                         color: !config.isBlockerActive
-                            ? RhythmPalette.evaInset
+                            ? RhythmPalette.evaMuted
                             : (isServiceReady
-                                ? RhythmPalette.evaGreenTint
-                                : RhythmPalette.evaRedTint),
-                        border: Border.all(
-                          color: !config.isBlockerActive
-                              ? RhythmPalette.evaLine
-                              : (isServiceReady
-                                  ? RhythmPalette.evaGreen
-                                  : RhythmPalette.evaRed),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Text(
-                        !config.isBlockerActive
-                            ? 'STANDBY'
-                            : (isServiceReady
-                                ? 'ACTIVE / 稼働中'
-                                : 'SETUP REQ'),
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: !config.isBlockerActive
-                              ? RhythmPalette.evaMuted
-                              : (isServiceReady
-                                  ? RhythmPalette.onEvaGreenTint
-                                  : RhythmPalette.onEvaRedTint),
-                        ),
+                                ? RhythmPalette.onEvaGreenTint
+                                : RhythmPalette.onEvaRedTint),
                       ),
                     ),
                   ),
@@ -1251,6 +1248,30 @@ class _SmallSegmentPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (palette.isAnime) {
+      return EvaParallelogramBox(
+        skew: 5.5,
+        fillColor: selected ? RhythmPalette.evaOrange : Colors.transparent,
+        borderColor: selected
+            ? RhythmPalette.onEvaOrangeTint
+            : RhythmPalette.evaLine,
+        borderWidth: 1.2,
+        glow: selected,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        onTap: onTap,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: selected
+                ? RhythmPalette.onEvaOrange
+                : RhythmPalette.evaMuted,
+          ),
+        ),
+      );
+    }
+
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,

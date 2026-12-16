@@ -220,141 +220,194 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                         runSpacing: 6,
                         children: [
                           // Badge 1: Apps Locked / SEALED / 封印
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: p.coralTint,
-                              borderRadius: p.borderRadius(999),
-                              border: p.isAnime
-                                  ? Border.all(
-                                      color: RhythmPalette.evaRed,
-                                      width: 1.5,
-                                    )
-                                  : null,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  pomodoro.phase == PomodoroPhase.focus
-                                      ? Icons.lock_rounded
-                                      : Icons.lock_open_rounded,
-                                  size: 14,
-                                  color: p.onCoralTint,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  p.isAnime
-                                      ? (pomodoro.phase == PomodoroPhase.focus
-                                          ? 'SEALED / 封印'
-                                          : 'UNSEALED')
-                                      : (pomodoro.phase == PomodoroPhase.focus
-                                          ? 'Apps Locked'
-                                          : 'Break Relaxed'),
-                                  style: TextStyle(
-                                    fontFamily: p.isAnime ? 'monospace' : null,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.onCoralTint,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Badge 2: Linked Focus Task / Tag Chip
-                          InkWell(
-                            borderRadius: p.borderRadius(999),
-                            onTap: () =>
-                                _showEditTagDialog(context, ref, pomodoro, p),
-                            child: Container(
+                          if (p.isAnime)
+                            EvaParallelogramBox(
+                              skew: 6.0,
+                              fillColor: RhythmPalette.evaRedTint,
+                              borderColor: RhythmPalette.evaRed,
+                              borderWidth: 1.5,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                                horizontal: 10,
                                 vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.skyTint,
-                                borderRadius: p.borderRadius(999),
-                                border: p.isAnime
-                                    ? Border.all(
-                                        color: RhythmPalette.evaOrange,
-                                        width: 1.5,
-                                      )
-                                    : null,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
+                                    pomodoro.phase == PomodoroPhase.focus
+                                        ? Icons.lock_rounded
+                                        : Icons.lock_open_rounded,
+                                    size: 14,
+                                    color: RhythmPalette.onEvaRedTint,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    pomodoro.phase == PomodoroPhase.focus
+                                        ? 'SEALED / 封印'
+                                        : 'UNSEALED',
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: RhythmPalette.onEvaRedTint,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.coralTint,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    pomodoro.phase == PomodoroPhase.focus
+                                        ? Icons.lock_rounded
+                                        : Icons.lock_open_rounded,
+                                    size: 14,
+                                    color: p.onCoralTint,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    pomodoro.phase == PomodoroPhase.focus
+                                        ? 'Apps Locked'
+                                        : 'Break Relaxed',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.onCoralTint,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          // Badge 2: Linked Focus Task / Tag Chip
+                          if (p.isAnime)
+                            EvaParallelogramBox(
+                              skew: 6.0,
+                              fillColor: RhythmPalette.evaOrangeTint,
+                              borderColor: RhythmPalette.evaOrange,
+                              borderWidth: 1.5,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              onTap: () =>
+                                  _showEditTagDialog(context, ref, pomodoro, p),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
                                     Icons.task_alt_rounded,
                                     size: 14,
-                                    color: p.onSkyTint,
+                                    color: RhythmPalette.onEvaOrangeTint,
                                   ),
                                   const SizedBox(width: 5),
                                   ConstrainedBox(
                                     constraints:
-                                        const BoxConstraints(maxWidth: 130),
+                                        const BoxConstraints(maxWidth: 124),
                                     child: Text(
                                       pomodoro.sessionLabel.isEmpty
                                           ? 'Deep Focus'
                                           : pomodoro.sessionLabel,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
+                                      style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: p.onSkyTint,
+                                        color: RhythmPalette.onEvaOrangeTint,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ),
-                          // Badge 3: Alarm Ready / Needs Alarm Permission Quick Chip
-                          if (perms != null)
+                            )
+                          else
                             InkWell(
-                              borderRadius: p.borderRadius(999),
-                              onTap: () async {
-                                if (!perms.hasNotification) {
-                                  await permController
-                                      .requestTimerNotificationPermission();
-                                } else if (!perms.hasExactAlarm) {
-                                  await permController.requestExactAlarm();
-                                } else {
-                                  await _showSettingsAndHistorySheet(
-                                    context,
-                                    ref,
-                                    pomodoro,
-                                    p,
-                                  );
-                                }
-                              },
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () =>
+                                  _showEditTagDialog(context, ref, pomodoro, p),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: 12,
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: perms.isTimerAlarmReady
-                                      ? (p.isAnime
-                                          ? RhythmPalette.evaGreenTint
-                                          : p.mintTint)
-                                      : (p.isAnime
-                                          ? RhythmPalette.evaOrangeTint
-                                          : p.peachTint),
-                                  borderRadius: p.borderRadius(999),
-                                  border: p.isAnime
-                                      ? Border.all(
-                                          color: perms.isTimerAlarmReady
-                                              ? RhythmPalette.evaGreen
-                                              : RhythmPalette.evaOrange,
-                                          width: 1.5,
-                                        )
-                                      : null,
+                                  color: p.skyTint,
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.task_alt_rounded,
+                                      size: 14,
+                                      color: p.onSkyTint,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 130),
+                                      child: Text(
+                                        pomodoro.sessionLabel.isEmpty
+                                            ? 'Deep Focus'
+                                            : pomodoro.sessionLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.onSkyTint,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          // Badge 3: Alarm Ready / Needs Alarm Permission Quick Chip
+                          if (perms != null)
+                            if (p.isAnime)
+                              EvaParallelogramBox(
+                                skew: 6.0,
+                                fillColor: perms.isTimerAlarmReady
+                                    ? RhythmPalette.evaGreenTint
+                                    : RhythmPalette.evaOrangeTint,
+                                borderColor: perms.isTimerAlarmReady
+                                    ? RhythmPalette.evaGreen
+                                    : RhythmPalette.evaOrange,
+                                tipAccentColor: perms.isTimerAlarmReady
+                                    ? RhythmPalette.evaOrange
+                                    : null,
+                                glow: perms.isTimerAlarmReady,
+                                borderWidth: 1.5,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                onTap: () async {
+                                  if (!perms.hasNotification) {
+                                    await permController
+                                        .requestTimerNotificationPermission();
+                                  } else if (!perms.hasExactAlarm) {
+                                    await permController.requestExactAlarm();
+                                  } else {
+                                    await _showSettingsAndHistorySheet(
+                                      context,
+                                      ref,
+                                      pomodoro,
+                                      p,
+                                    );
+                                  }
+                                },
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -364,38 +417,84 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                                           : Icons.alarm_off_rounded,
                                       size: 14,
                                       color: perms.isTimerAlarmReady
-                                          ? (p.isAnime
-                                              ? RhythmPalette.onEvaGreenTint
-                                              : p.onMintTint)
-                                          : (p.isAnime
-                                              ? RhythmPalette.onEvaOrangeTint
-                                              : p.onPeachTint),
+                                          ? RhythmPalette.onEvaGreenTint
+                                          : RhythmPalette.onEvaOrangeTint,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       perms.isTimerAlarmReady
-                                          ? (p.isAnime ? 'ALARM ON' : 'Alarm')
-                                          : (p.isAnime
-                                              ? 'IZIN ALARM'
-                                              : 'Allow Alarm'),
+                                          ? 'ALARM ON'
+                                          : 'IZIN ALARM',
                                       style: TextStyle(
-                                        fontFamily:
-                                            p.isAnime ? 'monospace' : null,
+                                        fontFamily: 'monospace',
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
                                         color: perms.isTimerAlarmReady
-                                            ? (p.isAnime
-                                                ? RhythmPalette.onEvaGreenTint
-                                                : p.onMintTint)
-                                            : (p.isAnime
-                                                ? RhythmPalette.onEvaOrangeTint
-                                                : p.onPeachTint),
+                                            ? RhythmPalette.onEvaGreenTint
+                                            : RhythmPalette.onEvaOrangeTint,
                                       ),
                                     ),
                                   ],
                                 ),
+                              )
+                            else
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () async {
+                                  if (!perms.hasNotification) {
+                                    await permController
+                                        .requestTimerNotificationPermission();
+                                  } else if (!perms.hasExactAlarm) {
+                                    await permController.requestExactAlarm();
+                                  } else {
+                                    await _showSettingsAndHistorySheet(
+                                      context,
+                                      ref,
+                                      pomodoro,
+                                      p,
+                                    );
+                                  }
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: perms.isTimerAlarmReady
+                                        ? p.mintTint
+                                        : p.peachTint,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        perms.isTimerAlarmReady
+                                            ? Icons.alarm_on_rounded
+                                            : Icons.alarm_off_rounded,
+                                        size: 14,
+                                        color: perms.isTimerAlarmReady
+                                            ? p.onMintTint
+                                            : p.onPeachTint,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        perms.isTimerAlarmReady
+                                            ? 'Alarm'
+                                            : 'Allow Alarm',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: perms.isTimerAlarmReady
+                                              ? p.onMintTint
+                                              : p.onPeachTint,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            ),
                           // Compact Tune Icon Pill (opens Customize Timer & History)
                           InkWell(
                             borderRadius: p.borderRadius(999),
@@ -540,39 +639,40 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
 
                       if (p.isAnime) ...[
                         const SizedBox(height: 10),
-                        // MAGI Emblem Study Strip (pomodoro_anime_theme)
+                        // MAGI Emblem Study Strip + Parallelogram Internal Battery Power Gauge
                         RhythmCard(
                           palette: p,
                           evaBorderColor: RhythmPalette.evaOrange,
                           evaLeftAccent: RhythmPalette.evaOrange,
                           padding: const EdgeInsets.all(10),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              EvaTacticalEmblem(size: 42),
-                              SizedBox(width: 10),
+                              const EvaTacticalEmblem(size: 44),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    const Text(
                                       '活動限界まで // ACTIVE TIME REMAINING',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontFamily: 'monospace',
-                                        fontSize: 11,
+                                        fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
                                         color: RhythmPalette.evaOrange,
                                       ),
                                     ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      'MAIN ENERGY SUPPLY: INTERNAL BATTERY',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: RhythmPalette.evaOnCanvas,
+                                    const SizedBox(height: 5),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: EvaParallelogramGaugeBar(
+                                        ratio: (1.0 - pomodoro.progress)
+                                            .clamp(0.05, 1.0),
+                                        segments: 14,
+                                        height: 10,
+                                        skew: 4.5,
                                       ),
                                     ),
                                   ],
@@ -820,30 +920,47 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           for (int i = 1; i <= 4; i++)
-                            Container(
-                              margin: const EdgeInsets.only(right: 5),
-                              width: p.isAnime ? 12 : 8,
-                              height: p.isAnime ? 10 : 8,
-                              decoration: BoxDecoration(
-                                shape: p.isAnime
-                                    ? BoxShape.rectangle
-                                    : BoxShape.circle,
-                                color: i < cycleInSet
-                                    ? (p.isAnime
-                                        ? RhythmPalette.evaGreen
-                                        : RhythmPalette.mint)
-                                    : (i == cycleInSet
-                                        ? (p.isAnime
-                                            ? RhythmPalette.evaOrange
-                                            : RhythmPalette.periwinkle)
-                                        : p.surfaceInset),
-                                border: Border.all(
-                                  color: i == cycleInSet && p.isAnime
-                                      ? RhythmPalette.onEvaOrangeTint
-                                      : p.borderSubtle,
+                            if (p.isAnime)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 5),
+                                child: EvaParallelogramBox(
+                                  skew: 4.0,
+                                  width: 16,
+                                  height: 10,
+                                  padding: EdgeInsets.zero,
+                                  glow: i <= cycleInSet,
+                                  fillColor: i < cycleInSet
+                                      ? RhythmPalette.evaGreen
+                                      : (i == cycleInSet
+                                          ? RhythmPalette.evaOrange
+                                          : RhythmPalette.evaInset),
+                                  borderColor: i < cycleInSet
+                                      ? RhythmPalette.onEvaGreenTint
+                                      : (i == cycleInSet
+                                          ? RhythmPalette.onEvaOrangeTint
+                                          : RhythmPalette.evaLine),
+                                  tipAccentColor: i < cycleInSet
+                                      ? RhythmPalette.evaOrange
+                                      : null,
+                                  borderWidth: 1.0,
+                                  child: const SizedBox.shrink(),
+                                ),
+                              )
+                            else
+                              Container(
+                                margin: const EdgeInsets.only(right: 5),
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: i < cycleInSet
+                                      ? RhythmPalette.mint
+                                      : (i == cycleInSet
+                                          ? RhythmPalette.periwinkle
+                                          : p.surfaceInset),
+                                  border: Border.all(color: p.borderSubtle),
                                 ),
                               ),
-                            ),
                           const SizedBox(width: 4),
                           Text(
                             p.isAnime
@@ -1468,24 +1585,46 @@ class _ModeTabButton extends StatelessWidget {
     final activeFg =
         isEva ? RhythmPalette.onEvaOrange : RhythmPalette.onPeriwinkle;
 
+    if (isEva) {
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 1.5),
+          child: EvaParallelogramBox(
+            skew: 6.0,
+            fillColor: selected ? activeBg : Colors.transparent,
+            borderColor: selected
+                ? RhythmPalette.onEvaOrangeTint
+                : RhythmPalette.evaLine.withValues(alpha: 0.6),
+            borderWidth: 1.2,
+            glow: selected,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
+            onTap: onTap,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? activeFg : palette.textMuted,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Expanded(
       child: InkWell(
-        borderRadius: palette.borderRadius(999),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          margin: EdgeInsets.symmetric(horizontal: isEva ? 2 : 0),
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           decoration: BoxDecoration(
             color: selected ? activeBg : Colors.transparent,
-            borderRadius: isEva ? null : BorderRadius.circular(999),
-            border: isEva
-                ? Border.all(
-                    color: selected
-                        ? RhythmPalette.onEvaOrangeTint
-                        : RhythmPalette.evaLine.withValues(alpha: 0.6),
-                  )
-                : null,
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
             label,

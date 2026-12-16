@@ -52,6 +52,336 @@ class EvaOctagonClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
+/// Clipper jajar genjang (parallelogram) miring khas indikator daya & telemetri Evangelion.
+class EvaParallelogramClipper extends CustomClipper<Path> {
+  const EvaParallelogramClipper({this.skew = 7.0});
+
+  final double skew;
+
+  @override
+  Path getClip(Size size) {
+    final s = skew.abs().clamp(0.0, size.width * 0.35);
+    if (skew >= 0) {
+      return Path()
+        ..moveTo(s, 0)
+        ..lineTo(size.width, 0)
+        ..lineTo(size.width - s, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+    } else {
+      return Path()
+        ..moveTo(0, 0)
+        ..lineTo(size.width - s, 0)
+        ..lineTo(size.width, size.height)
+        ..lineTo(s, size.height)
+        ..close();
+    }
+  }
+
+  @override
+  bool shouldReclip(covariant EvaParallelogramClipper oldClipper) =>
+      oldClipper.skew != skew;
+}
+
+/// Kontainer bentuk Jajar Genjang (Parallelogram) vektor tajam khas HUD Evangelion
+/// lengkap dengan garis tepi menyala (serta aksen ujung amber opsional seperti indikator daya NERV).
+class EvaParallelogramBox extends StatelessWidget {
+  const EvaParallelogramBox({
+    super.key,
+    required this.child,
+    this.skew = 7.0,
+    this.fillColor = RhythmPalette.evaCard,
+    this.borderColor = RhythmPalette.evaOrange,
+    this.tipAccentColor,
+    this.borderWidth = 1.4,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    this.width,
+    this.height,
+    this.alignment,
+    this.glow = false,
+    this.onTap,
+  });
+
+  final Widget child;
+  final double skew;
+  final Color fillColor;
+  final Color borderColor;
+  final Color? tipAccentColor;
+  final double borderWidth;
+  final EdgeInsetsGeometry padding;
+  final double? width;
+  final double? height;
+  final AlignmentGeometry? alignment;
+  final bool glow;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final extraH = (skew.abs() * 0.55);
+    final resolvedPad = padding.resolve(Directionality.of(context));
+    final effectivePadding = EdgeInsets.fromLTRB(
+      resolvedPad.left + extraH,
+      resolvedPad.top,
+      resolvedPad.right + extraH,
+      resolvedPad.bottom,
+    );
+
+    Widget content = Container(
+      width: width,
+      height: height,
+      alignment: alignment,
+      padding: width != null && height != null && padding == EdgeInsets.zero
+          ? EdgeInsets.zero
+          : effectivePadding,
+      child: child,
+    );
+
+    if (onTap != null) {
+      content = ClipPath(
+        clipper: EvaParallelogramClipper(skew: skew),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    return CustomPaint(
+      painter: _EvaParallelogramPainter(
+        skew: skew,
+        fillColor: fillColor,
+        borderColor: borderColor,
+        tipAccentColor: tipAccentColor,
+        borderWidth: borderWidth,
+        glow: glow,
+      ),
+      child: content,
+    );
+  }
+}
+
+class _EvaParallelogramPainter extends CustomPainter {
+  const _EvaParallelogramPainter({
+    required this.skew,
+    required this.fillColor,
+    required this.borderColor,
+    this.tipAccentColor,
+    required this.borderWidth,
+    required this.glow,
+  });
+
+  final double skew;
+  final Color fillColor;
+  final Color borderColor;
+  final Color? tipAccentColor;
+  final double borderWidth;
+  final bool glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final inset = borderWidth * 0.5;
+    final w = size.width;
+    final h = size.height;
+    final s = skew.abs().clamp(0.0, w * 0.35);
+
+    final Offset tl;
+    final Offset tr;
+    final Offset br;
+    final Offset bl;
+    if (skew >= 0) {
+      tl = Offset(s + inset, inset);
+      tr = Offset(w - inset, inset);
+      br = Offset(w - s - inset, h - inset);
+      bl = Offset(inset, h - inset);
+    } else {
+      tl = Offset(inset, inset);
+      tr = Offset(w - s - inset, inset);
+      br = Offset(w - inset, h - inset);
+      bl = Offset(s + inset, h - inset);
+    }
+
+    final path = Path()
+      ..moveTo(tl.dx, tl.dy)
+      ..lineTo(tr.dx, tr.dy)
+      ..lineTo(br.dx, br.dy)
+      ..lineTo(bl.dx, bl.dy)
+      ..close();
+
+    if (glow && borderColor.a > 0) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = borderColor.withValues(alpha: 0.32)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+    }
+
+    if (fillColor.a > 0) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = fillColor
+          ..style = PaintingStyle.fill,
+      );
+    }
+
+    if (borderWidth > 0 && borderColor.a > 0) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = borderColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = borderWidth
+          ..strokeJoin = StrokeJoin.miter,
+      );
+    }
+
+    // Aksen ujung miring kiri & kanan berwarna amber/oranye seperti bar daya fosfor Evangelion
+    if (tipAccentColor != null) {
+      final tipPaint = Paint()
+        ..color = tipAccentColor!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = borderWidth + 0.7
+        ..strokeCap = StrokeCap.square;
+      canvas.drawLine(bl, tl, tipPaint);
+      canvas.drawLine(tr, br, tipPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EvaParallelogramPainter oldDelegate) {
+    return oldDelegate.skew != skew ||
+        oldDelegate.fillColor != fillColor ||
+        oldDelegate.borderColor != borderColor ||
+        oldDelegate.tipAccentColor != tipAccentColor ||
+        oldDelegate.borderWidth != borderWidth ||
+        oldDelegate.glow != glow;
+  }
+}
+
+/// Bar indikator daya deretan jajar genjang fosfor hijau + aksen amber khas Evangelion Entry Plug.
+class EvaParallelogramGaugeBar extends StatelessWidget {
+  const EvaParallelogramGaugeBar({
+    super.key,
+    this.ratio = 0.85,
+    this.segments = 12,
+    this.height = 12,
+    this.skew = 4.5,
+    this.activeColor = RhythmPalette.evaGreen,
+    this.tipColor = RhythmPalette.evaOrange,
+  });
+
+  final double ratio;
+  final int segments;
+  final double height;
+  final double skew;
+  final Color activeColor;
+  final Color tipColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: CustomPaint(
+        painter: _EvaGaugeSegmentsPainter(
+          ratio: ratio.clamp(0.0, 1.0),
+          segments: segments,
+          skew: skew,
+          activeColor: activeColor,
+          tipColor: tipColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _EvaGaugeSegmentsPainter extends CustomPainter {
+  const _EvaGaugeSegmentsPainter({
+    required this.ratio,
+    required this.segments,
+    required this.skew,
+    required this.activeColor,
+    required this.tipColor,
+  });
+
+  final double ratio;
+  final int segments;
+  final double skew;
+  final Color activeColor;
+  final Color tipColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (segments <= 0 || size.width <= 0) return;
+    const gap = 3.5;
+    final usableWidth = size.width - skew - gap * (segments - 1);
+    if (usableWidth <= 0) return;
+    final segW = usableWidth / segments;
+    final activeCount = (ratio * segments).round().clamp(0, segments);
+
+    for (int i = 0; i < segments; i++) {
+      final x = i * (segW + gap);
+      final isLit = i < activeCount;
+      final tl = Offset(x + skew, 0.5);
+      final tr = Offset(x + skew + segW, 0.5);
+      final br = Offset(x + segW, size.height - 0.5);
+      final bl = Offset(x, size.height - 0.5);
+
+      final path = Path()
+        ..moveTo(tl.dx, tl.dy)
+        ..lineTo(tr.dx, tr.dy)
+        ..lineTo(br.dx, br.dy)
+        ..lineTo(bl.dx, bl.dy)
+        ..close();
+
+      if (isLit) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = activeColor.withValues(alpha: 0.35)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5),
+        );
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = activeColor
+            ..style = PaintingStyle.fill,
+        );
+        final tipPaint = Paint()
+          ..color = tipColor
+          ..strokeWidth = 1.4;
+        canvas.drawLine(bl, tl, tipPaint);
+        canvas.drawLine(tr, br, tipPaint);
+      } else {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = RhythmPalette.evaInset
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = RhythmPalette.evaLine
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EvaGaugeSegmentsPainter oldDelegate) {
+    return oldDelegate.ratio != ratio ||
+        oldDelegate.segments != segments ||
+        oldDelegate.activeColor != activeColor;
+  }
+}
+
 /// Kontainer chamfer 2-lapis (bingkai luar menyala + permukaan kartu dalam).
 class EvaChamferBox extends StatelessWidget {
   const EvaChamferBox({
@@ -462,17 +792,19 @@ class EvaMagiDeliberationStrip extends StatelessWidget {
       children: [
         for (int i = 0; i < nodes.length; i++) ...[
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-              decoration: BoxDecoration(
-                color: RhythmPalette.evaCard,
-                border: Border.all(
-                  color: nodes[i].$3
-                      ? RhythmPalette.evaGreen
-                      : RhythmPalette.evaOrange,
-                  width: 1.4,
-                ),
-              ),
+            child: EvaParallelogramBox(
+              skew: 6.5,
+              fillColor: nodes[i].$3
+                  ? RhythmPalette.evaGreenTint
+                  : RhythmPalette.evaOrangeTint,
+              borderColor: nodes[i].$3
+                  ? RhythmPalette.evaGreen
+                  : RhythmPalette.evaOrange,
+              tipAccentColor:
+                  nodes[i].$3 ? RhythmPalette.evaOrange : null,
+              borderWidth: 1.4,
+              glow: true,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -507,7 +839,7 @@ class EvaMagiDeliberationStrip extends StatelessWidget {
               ),
             ),
           ),
-          if (i < nodes.length - 1) const SizedBox(width: 6),
+          if (i < nodes.length - 1) const SizedBox(width: 4),
         ],
       ],
     );
@@ -526,31 +858,45 @@ class EvaSyncWaveformBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: RhythmPalette.evaInset,
         border: Border.all(color: RhythmPalette.evaLine),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
         children: [
-          Text(
-            'シンクロ率 $syncPercent',
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: RhythmPalette.evaGreen,
-              shadows: [
-                Shadow(color: Color(0x4554B878), blurRadius: 4),
-              ],
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'シンクロ率 $syncPercent',
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: RhythmPalette.evaGreen,
+                  shadows: [
+                    Shadow(color: Color(0x4554B878), blurRadius: 4),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const SizedBox(
+                width: 126,
+                height: 16,
+                child: CustomPaint(painter: _EvaWaveformPainter()),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
+          const SizedBox(height: 6),
           const SizedBox(
-            width: 136,
-            height: 18,
-            child: CustomPaint(painter: _EvaWaveformPainter()),
+            width: double.infinity,
+            child: EvaParallelogramGaugeBar(
+              ratio: 0.92,
+              segments: 14,
+              height: 9,
+              skew: 4.5,
+            ),
           ),
         ],
       ),
@@ -785,35 +1131,32 @@ class EvaAdaptiveSwitch extends StatelessWidget {
 
     return GestureDetector(
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        width: 44,
+      child: EvaParallelogramBox(
+        skew: 5.5,
+        width: 48,
         height: 24,
-        padding: const EdgeInsets.all(2.5),
-        decoration: BoxDecoration(
-          color: value ? activeEvaColor : RhythmPalette.evaInset,
-          border: Border.all(
-            color: value
-                ? (activeEvaColor == RhythmPalette.evaGreen
-                    ? RhythmPalette.onEvaGreenTint
-                    : RhythmPalette.onEvaOrangeTint)
-                : RhythmPalette.evaLine,
-            width: 1.2,
-          ),
-          boxShadow: value
-              ? [
-                  BoxShadow(
-                    color: activeEvaColor.withValues(alpha: 0.4),
-                    blurRadius: 10,
-                  ),
-                ]
-              : null,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+        fillColor: value ? activeEvaColor : RhythmPalette.evaInset,
+        borderColor: value
+            ? (activeEvaColor == RhythmPalette.evaGreen
+                ? RhythmPalette.onEvaGreenTint
+                : RhythmPalette.onEvaOrangeTint)
+            : RhythmPalette.evaLine,
+        tipAccentColor: value && activeEvaColor == RhythmPalette.evaGreen
+            ? RhythmPalette.evaOrange
+            : null,
+        borderWidth: 1.3,
+        glow: value,
         alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
+        child: EvaParallelogramBox(
+          skew: 4.0,
           width: 16,
           height: 16,
-          color: value ? RhythmPalette.evaCanvas : RhythmPalette.evaMuted,
+          padding: EdgeInsets.zero,
+          borderWidth: 0,
+          borderColor: Colors.transparent,
+          fillColor: value ? RhythmPalette.evaCanvas : RhythmPalette.evaMuted,
+          child: const SizedBox.shrink(),
         ),
       ),
     );

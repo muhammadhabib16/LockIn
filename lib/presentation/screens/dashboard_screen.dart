@@ -76,16 +76,15 @@ class DashboardScreen extends ConsumerWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
+                  EvaParallelogramBox(
+                    skew: 6.0,
+                    fillColor: RhythmPalette.evaGreenTint,
+                    borderColor: RhythmPalette.evaGreen,
+                    tipAccentColor: RhythmPalette.evaOrange,
+                    borderWidth: 1.5,
+                    glow: true,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: RhythmPalette.evaGreenTint,
-                      border: Border.all(
-                        color: RhythmPalette.evaGreen,
-                        width: 1.5,
-                      ),
-                    ),
                     child: const Text(
                       'SYNC 98%',
                       style: TextStyle(
@@ -403,47 +402,67 @@ class DashboardScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: effectiveActive
-                                      ? p.mintTint
-                                      : (cfg.isBlockerActive && !serviceReady
-                                          ? p.coralTint
-                                          : p.surfaceInset),
-                                  borderRadius: p.borderRadius(999),
-                                  border: p.isAnime
-                                      ? Border.all(
-                                          color: effectiveActive
-                                              ? RhythmPalette.evaGreen
-                                              : RhythmPalette.evaLine,
-                                        )
+                              if (p.isAnime)
+                                EvaParallelogramBox(
+                                  skew: 5.5,
+                                  fillColor: effectiveActive
+                                      ? RhythmPalette.evaGreenTint
+                                      : RhythmPalette.evaInset,
+                                  borderColor: effectiveActive
+                                      ? RhythmPalette.evaGreen
+                                      : RhythmPalette.evaLine,
+                                  tipAccentColor: effectiveActive
+                                      ? RhythmPalette.evaOrange
                                       : null,
-                                ),
-                                child: Text(
-                                  p.isAnime
-                                      ? (effectiveActive ? 'ACTIVE' : 'STANDBY')
-                                      : (effectiveActive
-                                          ? 'Active'
+                                  glow: effectiveActive,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    effectiveActive ? 'ACTIVE' : 'STANDBY',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: effectiveActive
+                                          ? RhythmPalette.onEvaGreenTint
+                                          : RhythmPalette.evaMuted,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: effectiveActive
+                                        ? p.mintTint
+                                        : (cfg.isBlockerActive && !serviceReady
+                                            ? p.coralTint
+                                            : p.surfaceInset),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    effectiveActive
+                                        ? 'Active'
+                                        : (cfg.isBlockerActive && !serviceReady
+                                            ? 'Needs Setup'
+                                            : 'Paused'),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: effectiveActive
+                                          ? p.onMintTint
                                           : (cfg.isBlockerActive &&
                                                   !serviceReady
-                                              ? 'Needs Setup'
-                                              : 'Paused')),
-                                  style: TextStyle(
-                                    fontFamily: p.isAnime ? 'monospace' : null,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: effectiveActive
-                                        ? p.onMintTint
-                                        : (cfg.isBlockerActive && !serviceReady
-                                            ? p.onCoralTint
-                                            : p.textMuted),
+                                              ? p.onCoralTint
+                                              : p.textMuted),
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 3),
@@ -840,49 +859,74 @@ class DashboardScreen extends ConsumerWidget {
                             color: p.onCanvas,
                           ),
                         ),
-                        InkWell(
-                          borderRadius: p.borderRadius(999),
-                          onTap: () =>
-                              ref.read(mainTabProvider.notifier).setTab(2),
-                          child: Container(
+                        if (p.isAnime)
+                          EvaParallelogramBox(
+                            skew: 6.0,
+                            fillColor: RhythmPalette.evaOrangeTint,
+                            borderColor: RhythmPalette.evaOrange,
+                            borderWidth: 1.5,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
+                              horizontal: 9,
                               vertical: 4,
                             ),
-                            decoration: BoxDecoration(
-                              color: p.peachTint,
-                              borderRadius: p.borderRadius(999),
-                              border: p.isAnime
-                                  ? Border.all(
-                                      color: RhythmPalette.evaOrange,
-                                      width: 1.5,
-                                    )
-                                  : null,
-                            ),
+                            onTap: () =>
+                                ref.read(mainTabProvider.notifier).setTab(2),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.push_pin_rounded,
                                   size: 13,
-                                  color: p.onPeachTint,
+                                  color: RhythmPalette.onEvaOrangeTint,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  p.isAnime
-                                      ? '${pinnedTasks.length} PINNED'
-                                      : '${pinnedTasks.length} Pinned',
-                                  style: TextStyle(
-                                    fontFamily: p.isAnime ? 'monospace' : null,
+                                  '${pinnedTasks.length} PINNED',
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: p.onPeachTint,
+                                    color: RhythmPalette.onEvaOrangeTint,
                                   ),
                                 ),
                               ],
                             ),
+                          )
+                        else
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () =>
+                                ref.read(mainTabProvider.notifier).setTab(2),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.peachTint,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.push_pin_rounded,
+                                    size: 13,
+                                    color: p.onPeachTint,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${pinnedTasks.length} Pinned',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.onPeachTint,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

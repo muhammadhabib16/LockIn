@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
+import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
 class CircularTimer extends StatelessWidget {
   const CircularTimer({
@@ -70,16 +71,16 @@ class CircularTimer extends StatelessWidget {
                 children: [
                   // Top Status Label inside dial
                   if (isEva)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
+                    const EvaParallelogramBox(
+                      skew: 5.5,
+                      fillColor: RhythmPalette.evaRedTint,
+                      borderColor: RhythmPalette.evaRed,
+                      borderWidth: 1.2,
+                      padding: EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 2,
                       ),
-                      decoration: BoxDecoration(
-                        color: RhythmPalette.evaRedTint,
-                        border: Border.all(color: RhythmPalette.evaRed),
-                      ),
-                      child: const Text(
+                      child: Text(
                         'INTERNAL / 内部電源',
                         style: TextStyle(
                           fontFamily: 'monospace',
@@ -200,17 +201,34 @@ class _QuickAdjustChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEva = palette.isAnime;
+    if (isEva) {
+      return EvaParallelogramBox(
+        skew: 5.0,
+        fillColor: RhythmPalette.evaInset,
+        borderColor: RhythmPalette.evaOrange,
+        borderWidth: 1.4,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        onTap: onTap,
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: RhythmPalette.onEvaOrangeTint,
+          ),
+        ),
+      );
+    }
+
     return InkWell(
-      borderRadius: palette.borderRadius(999),
+      borderRadius: BorderRadius.circular(999),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(
           color: palette.surfaceInset,
-          borderRadius: isEva ? null : BorderRadius.circular(999),
-          border: isEva
-              ? Border.all(color: RhythmPalette.evaOrange, width: 1.4)
-              : null,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           label,
@@ -218,7 +236,7 @@ class _QuickAdjustChip extends StatelessWidget {
             fontFamily: 'monospace',
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: isEva ? RhythmPalette.onEvaOrangeTint : palette.textMuted,
+            color: palette.textMuted,
           ),
         ),
       ),

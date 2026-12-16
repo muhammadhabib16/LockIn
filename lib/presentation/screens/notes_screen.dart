@@ -177,41 +177,35 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                InkWell(
+                                EvaParallelogramBox(
+                                  skew: 6.0,
+                                  fillColor: RhythmPalette.evaOrangeTint,
+                                  borderColor: RhythmPalette.evaOrange,
+                                  borderWidth: 1.5,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 8,
+                                  ),
                                   onTap: () =>
                                       _showManageCategoriesSheet(context, p),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: RhythmPalette.evaOrangeTint,
-                                      border: Border.all(
-                                        color: RhythmPalette.evaOrange,
-                                        width: 1.5,
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.add_rounded,
+                                        size: 15,
+                                        color: RhythmPalette.onEvaOrangeTint,
                                       ),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.add_rounded,
-                                          size: 15,
+                                      SizedBox(width: 3),
+                                      Text(
+                                        'Category',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
                                           color: RhythmPalette.onEvaOrangeTint,
                                         ),
-                                        SizedBox(width: 3),
-                                        Text(
-                                          'Category',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color:
-                                                RhythmPalette.onEvaOrangeTint,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -707,30 +701,43 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: p.isAnime
-                      ? RhythmPalette.evaOrangeTint
-                      : p.periwinkleTint,
-                  borderRadius: p.borderRadius(999),
-                  border: p.isAnime
-                      ? Border.all(color: RhythmPalette.evaOrange)
-                      : null,
-                ),
-                child: Text(
-                  p.isAnime ? '$activeCount ACTIVE' : '$activeCount Active',
-                  style: TextStyle(
-                    fontFamily: p.isAnime ? 'monospace' : null,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.isAnime
-                        ? RhythmPalette.onEvaOrangeTint
-                        : p.onPeriwinkleTint,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              if (p.isAnime)
+                EvaParallelogramBox(
+                  skew: 5.5,
+                  fillColor: RhythmPalette.evaOrangeTint,
+                  borderColor: RhythmPalette.evaOrange,
+                  borderWidth: 1.2,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  child: Text(
+                    '$activeCount ACTIVE',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: RhythmPalette.onEvaOrangeTint,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: p.periwinkleTint,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$activeCount Active',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.onPeriwinkleTint,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
               if (onQuickAddTask != null) ...[
                 const SizedBox(width: 6),
                 InkWell(
@@ -818,28 +825,44 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: p.isAnime ? RhythmPalette.evaGreenTint : p.peachTint,
-                  borderRadius: p.borderRadius(999),
-                  border: p.isAnime
-                      ? Border.all(color: RhythmPalette.evaGreen)
-                      : null,
-                ),
-                child: Text(
-                  labelText,
-                  style: TextStyle(
-                    fontFamily: p.isAnime ? 'monospace' : null,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.isAnime
-                        ? RhythmPalette.onEvaGreenTint
-                        : p.onPeachTint,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              if (p.isAnime)
+                EvaParallelogramBox(
+                  skew: 5.5,
+                  fillColor: RhythmPalette.evaGreenTint,
+                  borderColor: RhythmPalette.evaGreen,
+                  tipAccentColor: RhythmPalette.evaOrange,
+                  borderWidth: 1.2,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  child: Text(
+                    labelText,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: RhythmPalette.onEvaGreenTint,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: p.peachTint,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    labelText,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.onPeachTint,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
               if (onQuickAddNote != null) ...[
                 const SizedBox(width: 6),
                 InkWell(
@@ -1109,70 +1132,109 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             if (category != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: catBg,
-                                  borderRadius: p.borderRadius(999),
-                                  border: p.isAnime
-                                      ? Border.all(
-                                          color:
-                                              catBorder.withValues(alpha: 0.65),
-                                        )
-                                      : null,
-                                ),
-                                child: Text(
-                                  category.name,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: catFg,
+                              if (p.isAnime)
+                                EvaParallelogramBox(
+                                  skew: 5.0,
+                                  fillColor: catBg,
+                                  borderColor:
+                                      catBorder.withValues(alpha: 0.75),
+                                  tipAccentColor:
+                                      catBorder == RhythmPalette.evaGreen
+                                          ? RhythmPalette.evaOrange
+                                          : null,
+                                  borderWidth: 1.1,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    category.name,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: catFg,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: catBg,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    category.name,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: catFg,
+                                    ),
                                   ),
                                 ),
-                              ),
                             if (hasSubtasks)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: doneSubs == totalSubs
-                                      ? (p.isAnime
-                                          ? RhythmPalette.evaGreenTint
-                                          : p.mintTint)
-                                      : (p.isAnime
-                                          ? RhythmPalette.evaInset
-                                          : p.surfaceInset),
-                                  borderRadius: p.borderRadius(999),
-                                  border: p.isAnime
-                                      ? Border.all(
-                                          color: doneSubs == totalSubs
-                                              ? RhythmPalette.evaGreen
-                                              : RhythmPalette.evaLine,
-                                        )
+                              if (p.isAnime)
+                                EvaParallelogramBox(
+                                  skew: 5.0,
+                                  fillColor: doneSubs == totalSubs
+                                      ? RhythmPalette.evaGreenTint
+                                      : RhythmPalette.evaInset,
+                                  borderColor: doneSubs == totalSubs
+                                      ? RhythmPalette.evaGreen
+                                      : RhythmPalette.evaLine,
+                                  tipAccentColor: doneSubs == totalSubs
+                                      ? RhythmPalette.evaOrange
                                       : null,
-                                ),
-                                child: Text(
-                                  '$doneSubs/$totalSubs',
-                                  style: TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                  borderWidth: 1.1,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    '$doneSubs/$totalSubs',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: doneSubs == totalSubs
+                                          ? RhythmPalette.onEvaGreenTint
+                                          : p.textMuted,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
                                     color: doneSubs == totalSubs
-                                        ? (p.isAnime
-                                            ? RhythmPalette.onEvaGreenTint
-                                            : p.onMintTint)
-                                        : p.textMuted,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                        ? p.mintTint
+                                        : p.surfaceInset,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '$doneSubs/$totalSubs',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: doneSubs == totalSubs
+                                          ? p.onMintTint
+                                          : p.textMuted,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
                             if (task.formattedDue != null)
                               _DeadlineBadge(
                                 label:
@@ -2438,96 +2500,186 @@ class _EntryEditorSheetState extends ConsumerState<_EntryEditorSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: InkWell(
-                      borderRadius: p.borderRadius(10),
-                      onTap: () =>
-                          setState(() => _entryType = NoteEntryType.task),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isTaskMode ? activeAccent : Colors.transparent,
-                          borderRadius: p.borderRadius(10),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.check_box_rounded,
-                              size: 15,
-                              color: isTaskMode ? onActiveAccent : p.textMuted,
+                    child: p.isAnime
+                        ? EvaParallelogramBox(
+                            skew: 6.5,
+                            fillColor:
+                                isTaskMode ? activeAccent : RhythmPalette.evaCard,
+                            borderColor: isTaskMode
+                                ? RhythmPalette.onEvaOrangeTint
+                                : RhythmPalette.evaLine,
+                            borderWidth: 1.3,
+                            glow: isTaskMode,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 9,
                             ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  p.isAnime ? 'TASK // DIRECTIVE' : 'Task',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontFamily: p.isAnime ? 'monospace' : null,
-                                    fontSize: p.isAnime ? 11.5 : 12.5,
-                                    fontWeight: FontWeight.w700,
+                            onTap: () =>
+                                setState(() => _entryType = NoteEntryType.task),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.check_box_rounded,
+                                  size: 14,
+                                  color: isTaskMode
+                                      ? onActiveAccent
+                                      : p.textMuted,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'TASK // DIRECTIVE',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: isTaskMode
+                                            ? onActiveAccent
+                                            : p.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : InkWell(
+                            borderRadius: p.borderRadius(10),
+                            onTap: () =>
+                                setState(() => _entryType = NoteEntryType.task),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isTaskMode
+                                    ? activeAccent
+                                    : Colors.transparent,
+                                borderRadius: p.borderRadius(10),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.check_box_rounded,
+                                    size: 15,
                                     color: isTaskMode
                                         ? onActiveAccent
                                         : p.textMuted,
                                   ),
-                                ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'Task',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: isTaskMode
+                                          ? onActiveAccent
+                                          : p.textMuted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
+                          ),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
-                    child: InkWell(
-                      borderRadius: p.borderRadius(10),
-                      onTap: () =>
-                          setState(() => _entryType = NoteEntryType.note),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              !isTaskMode ? activeAccent : Colors.transparent,
-                          borderRadius: p.borderRadius(10),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.sticky_note_2_rounded,
-                              size: 15,
-                              color: !isTaskMode ? onActiveAccent : p.textMuted,
+                    child: p.isAnime
+                        ? EvaParallelogramBox(
+                            skew: 6.5,
+                            fillColor: !isTaskMode
+                                ? activeAccent
+                                : RhythmPalette.evaCard,
+                            borderColor: !isTaskMode
+                                ? RhythmPalette.onEvaGreenTint
+                                : RhythmPalette.evaLine,
+                            tipAccentColor:
+                                !isTaskMode ? RhythmPalette.evaOrange : null,
+                            borderWidth: 1.3,
+                            glow: !isTaskMode,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 9,
                             ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  p.isAnime ? 'NOTE // FIELD DATA' : 'Note',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontFamily: p.isAnime ? 'monospace' : null,
-                                    fontSize: p.isAnime ? 11.5 : 12.5,
-                                    fontWeight: FontWeight.w700,
+                            onTap: () =>
+                                setState(() => _entryType = NoteEntryType.note),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.sticky_note_2_rounded,
+                                  size: 14,
+                                  color: !isTaskMode
+                                      ? onActiveAccent
+                                      : p.textMuted,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'NOTE // FIELD DATA',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: !isTaskMode
+                                            ? onActiveAccent
+                                            : p.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : InkWell(
+                            borderRadius: p.borderRadius(10),
+                            onTap: () =>
+                                setState(() => _entryType = NoteEntryType.note),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: !isTaskMode
+                                    ? activeAccent
+                                    : Colors.transparent,
+                                borderRadius: p.borderRadius(10),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.sticky_note_2_rounded,
+                                    size: 15,
                                     color: !isTaskMode
                                         ? onActiveAccent
                                         : p.textMuted,
                                   ),
-                                ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'Note',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: !isTaskMode
+                                          ? onActiveAccent
+                                          : p.textMuted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
+                          ),
                   ),
                 ],
               ),
@@ -3372,26 +3524,44 @@ class _CategoryFilterPill extends StatelessWidget {
         ? (isEva ? RhythmPalette.onEvaOrange : RhythmPalette.onPeriwinkle)
         : tintFg;
 
+    if (isEva) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: EvaParallelogramBox(
+          skew: 6.5,
+          fillColor: bg,
+          borderColor:
+              isSelected ? RhythmPalette.onEvaOrangeTint : evaBorder,
+          tipAccentColor: !isSelected && evaBorder == RhythmPalette.evaGreen
+              ? RhythmPalette.evaOrange
+              : null,
+          borderWidth: 1.3,
+          glow: isSelected,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+          onTap: onTap,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: InkWell(
-        borderRadius: palette.borderRadius(999),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isEva ? 14 : 16,
-            vertical: isEva ? 4 : 8,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: palette.borderRadius(999),
-            border: isEva
-                ? Border.all(
-                    color: isSelected
-                        ? RhythmPalette.onEvaOrangeTint
-                        : evaBorder,
-                  )
-                : null,
+            borderRadius: BorderRadius.circular(999),
           ),
           alignment: Alignment.center,
           child: Text(
