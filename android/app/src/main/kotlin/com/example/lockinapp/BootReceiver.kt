@@ -22,14 +22,18 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED &&
-            action != Intent.ACTION_LOCKED_BOOT_COMPLETED
-        ) {
+        val isBoot = action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_LOCKED_BOOT_COMPLETED
+        val isExactAlarmGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        if (!isBoot && !isExactAlarmGranted) {
             return
         }
 
-        // Hidupkan kembali Foreground Service App Blocker jika sedang aktif
-        AppBlockerService.syncServiceState(context)
+        if (isBoot) {
+            // Hidupkan kembali Foreground Service App Blocker jika sedang aktif
+            AppBlockerService.syncServiceState(context)
+        }
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val endAtRaw = prefs.all[KEY_END_AT]

@@ -193,6 +193,15 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       if (state.phase == PomodoroPhase.focus) {
         await prefs.setInt(_keyFocusUntil, newEndMs);
       }
+      final canExact =
+          await ref.read(blockerBridgeProvider).hasExactAlarmPermission();
+      final (notifTitle, notifBody) = _completionCopy(state.phase);
+      await ref.read(notificationServiceProvider).schedulePomodoroEnd(
+            endAt: DateTime.fromMillisecondsSinceEpoch(newEndMs),
+            title: notifTitle,
+            body: notifBody,
+            allowExact: canExact,
+          );
       state = state.copyWith(
         endTimeMs: newEndMs,
         remainingSeconds: nextSec,
@@ -280,7 +289,8 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     await ref.read(blockerBridgeProvider).syncBlockerService();
 
     final canExact =
-        ref.read(permissionControllerProvider).value?.hasExactAlarm ?? false;
+        await ref.read(blockerBridgeProvider).hasExactAlarmPermission();
+    ref.invalidate(permissionControllerProvider);
     final (notifTitle, notifBody) = _completionCopy(state.phase);
     await notif.schedulePomodoroEnd(
       endAt: DateTime.fromMillisecondsSinceEpoch(endAtMs),
@@ -335,6 +345,22 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
         ? PomodoroPhase.shortBreak
         : PomodoroPhase.focus;
     await selectPhase(nextPhase);
+  }
+
+  /// Menjadwalkan ulang alarm sesi aktif (misal tepat setelah user mengaktifkan izin Exact Alarm).
+  Future<void> refreshAlarmScheduleIfRunning() async {
+    if (!state.isRunning || state.endTimeMs <= DateTime.now().millisecondsSinceEpoch) {
+      return;
+    }
+    final canExact =
+        await ref.read(blockerBridgeProvider).hasExactAlarmPermission();
+    final (notifTitle, notifBody) = _completionCopy(state.phase);
+    await ref.read(notificationServiceProvider).schedulePomodoroEnd(
+          endAt: DateTime.fromMillisecondsSinceEpoch(state.endTimeMs),
+          title: notifTitle,
+          body: notifBody,
+          allowExact: canExact,
+        );
   }
 
   Future<void> syncFromClock() async {

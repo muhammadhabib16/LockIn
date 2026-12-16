@@ -10,10 +10,10 @@ class NotificationService {
 
   static const int _pomodoroNotificationId = 4101;
   static const int _taskReminderIdBase = 50000;
-  static const String _channelId = 'lockin_pomodoro_channel';
-  static const String _channelName = 'Pomodoro Timer';
+  static const String _channelId = 'lockin_pomodoro_alarm_channel';
+  static const String _channelName = 'Pomodoro Timer Alarm';
   static const String _channelDescription =
-      'Notifikasi saat sesi fokus atau istirahat Pomodoro selesai.';
+      'Alarm saat sesi fokus atau istirahat Pomodoro selesai.';
   static const String _taskChannelId = 'lockin_task_reminder_channel';
   static const String _taskChannelName = 'Task Reminders';
   static const String _taskChannelDescription =
@@ -35,11 +35,12 @@ class NotificationService {
     _initialized = true;
   }
 
-  Future<void> requestPermissionIfNeeded() async {
+  Future<bool> requestPermissionIfNeeded() async {
     await initialize();
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.requestNotificationsPermission();
+    final granted = await androidPlugin?.requestNotificationsPermission();
+    return granted ?? true;
   }
 
   Future<void> schedulePomodoroEnd({
@@ -58,7 +59,10 @@ class NotificationService {
       _channelName,
       channelDescription: _channelDescription,
       importance: Importance.max,
-      priority: Priority.high,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      visibility: NotificationVisibility.public,
       playSound: true,
       enableVibration: true,
     );
@@ -79,7 +83,7 @@ class NotificationService {
         androidScheduleMode: scheduleMode,
       );
     } catch (_) {
-      // Fallback jika exact alarm belum diizinkan di Android 14+
+      // Fallback jika exact alarm belum diizinkan di Android 12/14+
       await _plugin.zonedSchedule(
         id: _pomodoroNotificationId,
         title: title,
@@ -101,7 +105,12 @@ class NotificationService {
       _channelName,
       channelDescription: _channelDescription,
       importance: Importance.max,
-      priority: Priority.high,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      visibility: NotificationVisibility.public,
+      playSound: true,
+      enableVibration: true,
     );
     await _plugin.show(
       id: _pomodoroNotificationId,

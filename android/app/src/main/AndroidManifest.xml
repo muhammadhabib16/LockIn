@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
@@ -50,7 +52,7 @@
                 android:value="personal_app_blocker_and_focus_timer" />
         </service>
 
-        <!-- BootReceiver untuk menjadwalkan ulang alarm Pomodoro & menghidupkan AppBlockerService pasca-restart -->
+        <!-- BootReceiver untuk menjadwalkan ulang alarm Pomodoro pasca-restart atau saat izin Exact Alarm diaktifkan -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
@@ -58,6 +60,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

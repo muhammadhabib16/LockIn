@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lockinapp/core/native/blocker_bridge.dart';
+import 'package:lockinapp/core/services/notification_service.dart';
 
 class PermissionStatusState {
   const PermissionStatusState({
@@ -7,17 +8,22 @@ class PermissionStatusState {
     required this.hasUsageAccess,
     required this.hasExactAlarm,
     required this.isBatteryOptimizationIgnored,
+    this.hasNotification = true,
   });
 
   final bool hasOverlay;
   final bool hasUsageAccess;
   final bool hasExactAlarm;
   final bool isBatteryOptimizationIgnored;
+  final bool hasNotification;
+
+  bool get isTimerAlarmReady => hasExactAlarm && hasNotification;
 
   bool get allCriticalGranted =>
       hasOverlay && hasUsageAccess && hasExactAlarm;
 
-  bool get allGranted => allCriticalGranted && isBatteryOptimizationIgnored;
+  bool get allGranted =>
+      allCriticalGranted && isBatteryOptimizationIgnored && hasNotification;
 
   int get grantedCount {
     var count = 0;
@@ -42,6 +48,7 @@ class PermissionController extends AsyncNotifier<PermissionStatusState> {
       bridge.hasUsageAccessPermission(),
       bridge.hasExactAlarmPermission(),
       bridge.isBatteryOptimizationIgnored(),
+      bridge.hasNotificationPermission(),
     ]);
 
     return PermissionStatusState(
@@ -49,6 +56,7 @@ class PermissionController extends AsyncNotifier<PermissionStatusState> {
       hasUsageAccess: results[1],
       hasExactAlarm: results[2],
       isBatteryOptimizationIgnored: results[3],
+      hasNotification: results[4],
     );
   }
 
@@ -67,6 +75,17 @@ class PermissionController extends AsyncNotifier<PermissionStatusState> {
 
   Future<void> requestExactAlarm() async {
     await ref.read(blockerBridgeProvider).requestExactAlarmPermission();
+  }
+
+  Future<void> requestTimerNotificationPermission() async {
+    final granted =
+        await ref.read(notificationServiceProvider).requestPermissionIfNeeded();
+    final stillGranted =
+        await ref.read(blockerBridgeProvider).hasNotificationPermission();
+    if (!granted || !stillGranted) {
+      await ref.read(blockerBridgeProvider).openNotificationSettings();
+    }
+    await refresh();
   }
 
   Future<void> requestIgnoreBatteryOptimization() async {

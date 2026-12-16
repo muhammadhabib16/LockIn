@@ -137,6 +137,16 @@ class BlockerBridge {
     await _channel.invokeMethod<void>('requestExactAlarmPermission');
   }
 
+  Future<bool> hasNotificationPermission() async {
+    final result =
+        await _channel.invokeMethod<bool>('hasNotificationPermission');
+    return result ?? true;
+  }
+
+  Future<void> openNotificationSettings() async {
+    await _channel.invokeMethod<void>('openNotificationSettings');
+  }
+
   Future<bool> isBatteryOptimizationIgnored() async {
     final result =
         await _channel.invokeMethod<bool>('isBatteryOptimizationIgnored');
