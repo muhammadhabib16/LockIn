@@ -812,7 +812,9 @@ class DashboardScreen extends ConsumerWidget {
             error: (_, _) => const SizedBox.shrink(),
             data: (notesState) {
               final pinnedTasks = notesState.notes
-                  .where((n) => !n.isCompleted && n.isPinnedToPopup)
+                  .where(
+                    (n) => n.isTask && !n.isCompleted && n.isPinnedToPopup,
+                  )
                   .toList(growable: false);
 
               return Column(
@@ -947,6 +949,7 @@ class DashboardScreen extends ConsumerWidget {
                                       child: Container(
                                         width: 20,
                                         height: 20,
+                                        alignment: Alignment.center,
                                         decoration: BoxDecoration(
                                           color: p.isAnime
                                               ? RhythmPalette.evaInset
@@ -954,13 +957,34 @@ class DashboardScreen extends ConsumerWidget {
                                           borderRadius: p.borderRadius(6),
                                           border: Border.all(
                                             color: p.isAnime
-                                                ? (i == 0
+                                                ? (i == 0 ||
+                                                        note.completedSubtasksCount >
+                                                            0
                                                     ? RhythmPalette.evaOrange
                                                     : RhythmPalette.evaLine)
-                                                : p.borderSubtle,
+                                                : (note.completedSubtasksCount >
+                                                        0
+                                                    ? RhythmPalette.periwinkle
+                                                        .withValues(alpha: 0.7)
+                                                    : p.borderSubtle),
                                             width: p.isAnime ? 1.5 : 2,
                                           ),
                                         ),
+                                        child: note.completedSubtasksCount > 0
+                                            ? Container(
+                                                width: 9,
+                                                height: 9,
+                                                decoration: BoxDecoration(
+                                                  color: p.isAnime
+                                                      ? RhythmPalette.evaOrange
+                                                      : RhythmPalette.periwinkle
+                                                          .withValues(
+                                                              alpha: 0.5),
+                                                  borderRadius:
+                                                      p.borderRadius(2),
+                                                ),
+                                              )
+                                            : null,
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -980,6 +1004,7 @@ class DashboardScreen extends ConsumerWidget {
                                             ),
                                           ),
                                           if (category != null ||
+                                              note.subtasks.isNotEmpty ||
                                               dueText != null) ...[
                                             const SizedBox(height: 5),
                                             Wrap(
@@ -1013,6 +1038,40 @@ class DashboardScreen extends ConsumerWidget {
                                                         fontWeight:
                                                             FontWeight.w600,
                                                         color: catFg,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                if (note.subtasks.isNotEmpty)
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: p.surfaceInset,
+                                                      borderRadius:
+                                                          p.borderRadius(999),
+                                                      border: p.isAnime
+                                                          ? Border.all(
+                                                              color:
+                                                                  RhythmPalette
+                                                                      .evaLine,
+                                                            )
+                                                          : null,
+                                                    ),
+                                                    child: Text(
+                                                      '${note.completedSubtasksCount}/${note.subtasks.length}',
+                                                      style: TextStyle(
+                                                        fontFamily: 'monospace',
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: p.textMuted,
+                                                        fontFeatures: const [
+                                                          FontFeature
+                                                              .tabularFigures(),
+                                                        ],
                                                       ),
                                                     ),
                                                   ),

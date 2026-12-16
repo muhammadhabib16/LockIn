@@ -31,17 +31,29 @@ class NotesState {
     return notes.where((note) {
       final matchesCategory =
           selectedCategoryId == null || note.categoryId == selectedCategoryId;
-      final matchesCompletion = showCompleted || !note.isCompleted;
+      final matchesCompletion =
+          note.isNote || showCompleted || !note.isCompleted;
       return matchesCategory && matchesCompletion;
     }).toList(growable: false);
   }
 
-  int get activeCount => notes.where((n) => !n.isCompleted).length;
+  List<NoteModel> get visibleTasks =>
+      visibleNotes.where((n) => n.isTask).toList(growable: false);
 
-  int get completedCount => notes.where((n) => n.isCompleted).length;
+  List<NoteModel> get visibleFreeformNotes =>
+      visibleNotes.where((n) => n.isNote).toList(growable: false);
 
-  int get pinnedActiveCount =>
-      notes.where((n) => !n.isCompleted && n.isPinnedToPopup).length;
+  int get activeCount =>
+      notes.where((n) => n.isTask && !n.isCompleted).length;
+
+  int get completedCount =>
+      notes.where((n) => n.isTask && n.isCompleted).length;
+
+  int get freeformNotesCount => notes.where((n) => n.isNote).length;
+
+  int get pinnedActiveCount => notes
+      .where((n) => n.isTask && !n.isCompleted && n.isPinnedToPopup)
+      .length;
 
   CategoryModel? categoryById(int id) {
     for (final cat in categories) {
@@ -151,25 +163,31 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     await refresh();
   }
 
-  Future<void> addNote({
+  Future<int> addNote({
     required int categoryId,
     required String title,
+    NoteEntryType entryType = NoteEntryType.task,
     String content = '',
     bool isPinnedToPopup = false,
     int? dueAt,
     int? reminderOffsetMinutes,
+    List<String> initialSubtasks = const [],
   }) async {
-    if (title.trim().isEmpty) return;
+    if (title.trim().isEmpty) return 0;
     final repo = ref.read(notesRepositoryProvider);
     final id = await repo.addNote(
       categoryId: categoryId,
+      entryType: entryType,
       title: title,
       content: content,
       isPinnedToPopup: isPinnedToPopup,
       dueAt: dueAt,
       reminderOffsetMinutes: reminderOffsetMinutes,
+      initialSubtasks: initialSubtasks,
     );
-    if (dueAt != null && reminderOffsetMinutes != null) {
+    if (entryType == NoteEntryType.task &&
+        dueAt != null &&
+        reminderOffsetMinutes != null) {
       await ref.read(notificationServiceProvider).scheduleTaskReminder(
             noteId: id,
             title: title.trim(),
@@ -178,6 +196,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
           );
     }
     await refresh();
+    return id;
   }
 
   Future<void> updateNote({
@@ -186,6 +205,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     required String title,
     required String content,
     required bool isPinnedToPopup,
+    NoteEntryType entryType = NoteEntryType.task,
     int? dueAt,
     int? reminderOffsetMinutes,
   }) async {
@@ -194,6 +214,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
     await repo.updateNote(
       id: id,
       categoryId: categoryId,
+      entryType: entryType,
       title: title,
       content: content,
       isPinnedToPopup: isPinnedToPopup,
@@ -201,7 +222,9 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
       reminderOffsetMinutes: reminderOffsetMinutes,
     );
     final notifications = ref.read(notificationServiceProvider);
-    if (dueAt != null && reminderOffsetMinutes != null) {
+    if (entryType == NoteEntryType.task &&
+        dueAt != null &&
+        reminderOffsetMinutes != null) {
       await notifications.scheduleTaskReminder(
         noteId: id,
         title: title.trim(),
@@ -228,6 +251,7 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
   }
 
   Future<void> toggleNoteCompleted(NoteModel note) async {
+    if (!note.isTask) return;
     final repo = ref.read(notesRepositoryProvider);
     final nextCompleted = !note.isCompleted;
     await repo.setNoteCompleted(
@@ -255,6 +279,64 @@ class NotesNotifier extends AsyncNotifier<NotesState> {
       id: note.id,
       isPinnedToPopup: !note.isPinnedToPopup,
     );
+    await refresh();
+  }
+
+  Future<void> addSubtask({
+    required int noteId,
+    required String title,
+  }) async {
+    if (title.trim().isEmpty) return;
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.addSubtask(noteId: noteId, title: title);
+    await refresh();
+    ref.invalidate(streakProvider);
+  }
+
+  Future<void> updateSubtaskTitle({
+    required int subtaskId,
+    required String title,
+  }) async {
+    if (title.trim().isEmpty) return;
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.updateSubtaskTitle(subtaskId: subtaskId, title: title);
+    await refresh();
+  }
+
+  Future<void> toggleSubtaskCompleted({
+    required NoteModel parentTask,
+    required SubtaskModel subtask,
+  }) async {
+    final repo = ref.read(notesRepositoryProvider);
+    final parentTransition = await repo.toggleSubtaskCompleted(
+      noteId: parentTask.id,
+      subtaskId: subtask.id,
+      isCompleted: !subtask.isCompleted,
+    );
+    if (parentTransition != null) {
+      final notifications = ref.read(notificationServiceProvider);
+      if (parentTransition) {
+        await notifications.cancelTaskReminder(parentTask.id);
+      } else if (parentTask.dueAt != null &&
+          parentTask.reminderOffsetMinutes != null) {
+        await notifications.scheduleTaskReminder(
+          noteId: parentTask.id,
+          title: parentTask.title,
+          dueAt: DateTime.fromMillisecondsSinceEpoch(parentTask.dueAt!),
+          offsetMinutes: parentTask.reminderOffsetMinutes!,
+        );
+      }
+      ref.invalidate(streakProvider);
+    }
+    await refresh();
+  }
+
+  Future<void> deleteSubtask({
+    required int noteId,
+    required int subtaskId,
+  }) async {
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.deleteSubtask(noteId: noteId, subtaskId: subtaskId);
     await refresh();
   }
 }

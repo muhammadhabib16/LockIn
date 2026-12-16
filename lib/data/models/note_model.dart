@@ -1,7 +1,66 @@
+enum NoteEntryType {
+  task,
+  note;
+
+  String get dbValue => this == NoteEntryType.note ? 'note' : 'task';
+
+  static NoteEntryType fromDb(String? raw) {
+    return raw == 'note' ? NoteEntryType.note : NoteEntryType.task;
+  }
+}
+
+class SubtaskModel {
+  const SubtaskModel({
+    required this.id,
+    required this.noteId,
+    required this.title,
+    required this.isCompleted,
+    this.sortOrder = 0,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int noteId;
+  final String title;
+  final bool isCompleted;
+  final int sortOrder;
+  final int createdAt;
+
+  factory SubtaskModel.fromMap(Map<String, Object?> map) {
+    return SubtaskModel(
+      id: map['id'] as int,
+      noteId: map['note_id'] as int,
+      title: (map['title'] as String?) ?? '',
+      isCompleted: ((map['is_completed'] as int?) ?? 0) == 1,
+      sortOrder: (map['sort_order'] as int?) ?? 0,
+      createdAt: (map['created_at'] as int?) ?? 0,
+    );
+  }
+
+  SubtaskModel copyWith({
+    int? id,
+    int? noteId,
+    String? title,
+    bool? isCompleted,
+    int? sortOrder,
+    int? createdAt,
+  }) {
+    return SubtaskModel(
+      id: id ?? this.id,
+      noteId: noteId ?? this.noteId,
+      title: title ?? this.title,
+      isCompleted: isCompleted ?? this.isCompleted,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}
+
 class NoteModel {
   const NoteModel({
     required this.id,
     required this.categoryId,
+    this.entryType = NoteEntryType.task,
     required this.title,
     required this.content,
     required this.isCompleted,
@@ -10,12 +69,14 @@ class NoteModel {
     this.reminderOffsetMinutes,
     this.completedAt,
     required this.createdAt,
+    this.subtasks = const [],
   });
 
   static const Duration completedRetentionDuration = Duration(days: 3);
 
   final int id;
   final int categoryId;
+  final NoteEntryType entryType;
   final String title;
   final String content;
   final bool isCompleted;
@@ -24,6 +85,19 @@ class NoteModel {
   final int? reminderOffsetMinutes;
   final int? completedAt;
   final int createdAt;
+  final List<SubtaskModel> subtasks;
+
+  bool get isTask => entryType == NoteEntryType.task;
+  bool get isNote => entryType == NoteEntryType.note;
+
+  int get completedSubtasksCount =>
+      subtasks.where((s) => s.isCompleted).length;
+
+  bool get hasPartialSubtasks =>
+      !isCompleted &&
+      subtasks.isNotEmpty &&
+      completedSubtasksCount > 0 &&
+      completedSubtasksCount < subtasks.length;
 
   static const List<String> _shortMonths = [
     'Jan',
@@ -47,11 +121,36 @@ class NoteModel {
       ? DateTime.fromMillisecondsSinceEpoch(completedAt!)
       : null;
 
+  DateTime get createdDateTime =>
+      DateTime.fromMillisecondsSinceEpoch(createdAt);
+
+  String get formattedTimestamp {
+    if (createdAt <= 0) return '';
+    final dt = createdDateTime;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dt.year, dt.month, dt.day);
+    final diff = today.difference(target).inDays;
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    if (diff == 0) {
+      return 'Today, $hh:$mm';
+    }
+    if (diff == 1) {
+      return 'Yesterday, $hh:$mm';
+    }
+    final monthStr = _shortMonths[dt.month - 1];
+    if (dt.year == now.year) {
+      return '$monthStr ${dt.day}';
+    }
+    return '$monthStr ${dt.day}, ${dt.year}';
+  }
+
   DateTime? get expiresAt =>
       completedDateTime?.add(completedRetentionDuration);
 
   Duration? get remainingBeforeExpiry {
-    if (!isCompleted) return null;
+    if (!isTask || !isCompleted) return null;
     final exp = expiresAt;
     if (exp == null) return null;
     final diff = exp.difference(DateTime.now());
@@ -76,7 +175,7 @@ class NoteModel {
 
   bool get isOverdue {
     final dt = dueDateTime;
-    if (isCompleted || dt == null) return false;
+    if (!isTask || isCompleted || dt == null) return false;
     return dt.isBefore(DateTime.now());
   }
 
@@ -87,9 +186,11 @@ class NoteModel {
     return dt.year == now.year && dt.month == now.month && dt.day == now.day;
   }
 
-  String? get formattedDue => formatDeadline(dueDateTime, isCompleted: isCompleted);
+  String? get formattedDue =>
+      isTask ? formatDeadline(dueDateTime, isCompleted: isCompleted) : null;
 
-  String? get reminderLabel => formatReminderOffset(reminderOffsetMinutes);
+  String? get reminderLabel =>
+      isTask ? formatReminderOffset(reminderOffsetMinutes) : null;
 
   static String? formatReminderOffset(int? offsetMinutes) {
     if (offsetMinutes == null) return null;
@@ -124,10 +225,14 @@ class NoteModel {
     return overdue ? 'Overdue • $dayLabel, $timeStr' : '$dayLabel, $timeStr';
   }
 
-  factory NoteModel.fromMap(Map<String, Object?> map) {
+  factory NoteModel.fromMap(
+    Map<String, Object?> map, {
+    List<SubtaskModel> subtasks = const [],
+  }) {
     return NoteModel(
       id: map['id'] as int,
       categoryId: map['category_id'] as int,
+      entryType: NoteEntryType.fromDb(map['entry_type'] as String?),
       title: (map['title'] as String?) ?? '',
       content: (map['content'] as String?) ?? '',
       isCompleted: ((map['is_completed'] as int?) ?? 0) == 1,
@@ -136,12 +241,14 @@ class NoteModel {
       reminderOffsetMinutes: map['reminder_offset_minutes'] as int?,
       completedAt: map['completed_at'] as int?,
       createdAt: (map['created_at'] as int?) ?? 0,
+      subtasks: subtasks,
     );
   }
 
   NoteModel copyWith({
     int? id,
     int? categoryId,
+    NoteEntryType? entryType,
     String? title,
     String? content,
     bool? isCompleted,
@@ -153,10 +260,12 @@ class NoteModel {
     int? completedAt,
     bool clearCompletedAt = false,
     int? createdAt,
+    List<SubtaskModel>? subtasks,
   }) {
     return NoteModel(
       id: id ?? this.id,
       categoryId: categoryId ?? this.categoryId,
+      entryType: entryType ?? this.entryType,
       title: title ?? this.title,
       content: content ?? this.content,
       isCompleted: isCompleted ?? this.isCompleted,
@@ -168,6 +277,7 @@ class NoteModel {
       completedAt:
           clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt ?? this.createdAt,
+      subtasks: subtasks ?? this.subtasks,
     );
   }
 }

@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'lockin_productivity.db';
-  static const int _dbVersion = 5;
+  static const int _dbVersion = 6;
 
   Database? _database;
 
@@ -52,6 +52,22 @@ class DatabaseHelper {
             'ALTER TABLE daily_stats ADD COLUMN daily_steps INTEGER DEFAULT 0',
           );
         }
+        if (oldVersion < 6) {
+          await db.execute(
+            "ALTER TABLE notes ADD COLUMN entry_type TEXT NOT NULL DEFAULT 'task'",
+          );
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS task_subtasks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              note_id INTEGER NOT NULL,
+              title TEXT NOT NULL,
+              is_completed INTEGER DEFAULT 0,
+              sort_order INTEGER DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              FOREIGN KEY (note_id) REFERENCES notes (id) ON DELETE CASCADE
+            )
+          ''');
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -66,6 +82,7 @@ class DatabaseHelper {
           CREATE TABLE notes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             category_id INTEGER NOT NULL,
+            entry_type TEXT NOT NULL DEFAULT 'task',
             title TEXT NOT NULL,
             content TEXT,
             is_completed INTEGER DEFAULT 0,
@@ -75,6 +92,18 @@ class DatabaseHelper {
             completed_at INTEGER,
             created_at INTEGER NOT NULL,
             FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE task_subtasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            note_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            is_completed INTEGER DEFAULT 0,
+            sort_order INTEGER DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY (note_id) REFERENCES notes (id) ON DELETE CASCADE
           )
         ''');
 

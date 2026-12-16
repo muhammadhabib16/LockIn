@@ -108,6 +108,7 @@ class BackupService {
     final db = await _dbHelper.database;
     final categories = await db.query('categories');
     final notes = await db.query('notes');
+    final taskSubtasks = await db.query('task_subtasks');
     final focusSessions = await db.query('focus_sessions');
     final dailyStats = await db.query('daily_stats');
 
@@ -125,6 +126,7 @@ class BackupService {
       'tables': {
         'categories': categories,
         'notes': notes,
+        'task_subtasks': taskSubtasks,
         'focus_sessions': focusSessions,
         'daily_stats': dailyStats,
       },
@@ -164,6 +166,7 @@ class BackupService {
     final db = await _dbHelper.database;
 
     await db.transaction((txn) async {
+      await txn.delete('task_subtasks');
       await txn.delete('notes');
       await txn.delete('categories');
       await txn.delete('focus_sessions');
@@ -177,6 +180,11 @@ class BackupService {
       for (final row in (tables['notes'] as List? ?? const [])) {
         if (row is Map<String, dynamic>) {
           await txn.insert('notes', row);
+        }
+      }
+      for (final row in (tables['task_subtasks'] as List? ?? const [])) {
+        if (row is Map<String, dynamic>) {
+          await txn.insert('task_subtasks', row);
         }
       }
       for (final row in (tables['focus_sessions'] as List? ?? const [])) {

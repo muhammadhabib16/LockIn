@@ -29,10 +29,69 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
+  /// Tugas dengan subtask aktif terbuka secara default kecuali ditutup manual.
+  final Set<int> _collapsedTaskIds = <int>{};
+  /// Tugas tanpa subtask yang dibuka manual untuk menambah subtask inline.
+  final Set<int> _expandedEmptyTaskIds = <int>{};
+
+  int? _addingSubtaskForTaskId;
+  final TextEditingController _inlineSubtaskController =
+      TextEditingController();
+
   @override
   void dispose() {
     _searchController.dispose();
+    _inlineSubtaskController.dispose();
     super.dispose();
+  }
+
+  bool _isTaskExpanded(NoteModel task) {
+    if (_addingSubtaskForTaskId == task.id) return true;
+    if (task.subtasks.isEmpty) {
+      return _expandedEmptyTaskIds.contains(task.id);
+    }
+    if (task.isCompleted) {
+      return _expandedEmptyTaskIds.contains(task.id);
+    }
+    return !_collapsedTaskIds.contains(task.id);
+  }
+
+  void _toggleTaskExpanded(NoteModel task) {
+    setState(() {
+      final currentlyExpanded = _isTaskExpanded(task);
+      if (task.subtasks.isEmpty || task.isCompleted) {
+        if (currentlyExpanded) {
+          _expandedEmptyTaskIds.remove(task.id);
+          if (_addingSubtaskForTaskId == task.id) {
+            _addingSubtaskForTaskId = null;
+            _inlineSubtaskController.clear();
+          }
+        } else {
+          _expandedEmptyTaskIds.add(task.id);
+        }
+      } else {
+        if (currentlyExpanded) {
+          _collapsedTaskIds.add(task.id);
+          if (_addingSubtaskForTaskId == task.id) {
+            _addingSubtaskForTaskId = null;
+            _inlineSubtaskController.clear();
+          }
+        } else {
+          _collapsedTaskIds.remove(task.id);
+        }
+      }
+    });
+  }
+
+  bool _matchesQuery(NoteModel item) {
+    if (_searchQuery.isEmpty) return true;
+    final q = _searchQuery.toLowerCase();
+    if (item.title.toLowerCase().contains(q)) return true;
+    if (item.content.toLowerCase().contains(q)) return true;
+    for (final sub in item.subtasks) {
+      if (sub.title.toLowerCase().contains(q)) return true;
+    }
+    return false;
   }
 
   @override
@@ -49,20 +108,31 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         children: [
           notesAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => Center(child: Text('Error loading notes: $err')),
+            error: (err, _) =>
+                Center(child: Text('Error loading notes & tasks: $err')),
             data: (state) {
-              final filteredNotes = state.visibleNotes.where((note) {
-                if (_searchQuery.isEmpty) return true;
-                final q = _searchQuery.toLowerCase();
-                return note.title.toLowerCase().contains(q) ||
-                    note.content.toLowerCase().contains(q);
-              }).toList(growable: false);
-              final activeNotes = filteredNotes
-                  .where((n) => !n.isCompleted)
+              final filteredTasks = state.visibleTasks
+                  .where(_matchesQuery)
                   .toList(growable: false);
-              final completedNotes = filteredNotes
-                  .where((n) => n.isCompleted)
+              final activeTasks = filteredTasks
+                  .where((t) => !t.isCompleted)
                   .toList(growable: false);
+              final completedTasks = filteredTasks
+                  .where((t) => t.isCompleted)
+                  .toList(growable: false);
+
+              final freeformNotes = state.visibleFreeformNotes
+                  .where(_matchesQuery)
+                  .toList()
+                ..sort((a, b) {
+                  if (a.isPinnedToPopup != b.isPinnedToPopup) {
+                    return a.isPinnedToPopup ? -1 : 1;
+                  }
+                  return b.createdAt.compareTo(a.createdAt);
+                });
+
+              final defaultCatId = state.selectedCategoryId ??
+                  (state.categories.isNotEmpty ? state.categories.first.id : 1);
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,16 +310,20 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                         autofocus: true,
                         onChanged: (v) =>
                             setState(() => _searchQuery = v.trim()),
-                        decoration: const InputDecoration(
-                          hintText: 'Search tasks or notes...',
-                          prefixIcon: Icon(Icons.search_rounded),
+                        decoration: InputDecoration(
+                          hintText:
+                              'Search tasks, subtasks, or field notes...',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          border: OutlineInputBorder(
+                            borderRadius: p.borderRadius(14),
+                          ),
                         ),
                       ),
                     ),
 
                   // Category Filter Chips
                   SizedBox(
-                    height: 42,
+                    height: p.isAnime ? 34 : 40,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -257,18 +331,25 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                         _CategoryFilterPill(
                           label: 'All',
                           isSelected: state.selectedCategoryId == null,
-                          tintBg: p.periwinkleTint,
-                          tintFg: p.onPeriwinkleTint,
+                          tintBg: p.isAnime
+                              ? RhythmPalette.evaInset
+                              : p.periwinkleTint,
+                          tintFg: p.isAnime
+                              ? RhythmPalette.evaMuted
+                              : p.onPeriwinkleTint,
+                          evaBorder: RhythmPalette.evaLine,
                           palette: p,
                           onTap: () => notifier.selectCategory(null),
                         ),
                         ...state.categories.map((cat) {
-                          final (tintBg, tintFg) = _categoryTint(cat, p);
+                          final (tintBg, tintFg, evaBorder) =
+                              _categoryColors(cat, p, forFilterChip: true);
                           return _CategoryFilterPill(
                             label: cat.name,
                             isSelected: state.selectedCategoryId == cat.id,
                             tintBg: tintBg,
                             tintFg: tintFg,
+                            evaBorder: evaBorder,
                             palette: p,
                             onTap: () => notifier.selectCategory(cat.id),
                           );
@@ -276,231 +357,224 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
-                  // Task / Note List
+                  // Unified Scrollable Body containing separated Section 1 (Tasks) & Section 2 (Notes)
                   Expanded(
-                    child: filteredNotes.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 80),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.checklist_rounded,
-                                    size: 48,
-                                    color: p.textMuted.withValues(alpha: 0.45),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 168),
+                      children: [
+                        // ==========================================
+                        // SECTION 1: TASKS (Checklist + Subtasks)
+                        // ==========================================
+                        _buildTasksSectionHeader(
+                          context,
+                          p: p,
+                          activeCount: activeTasks.length,
+                          onQuickAddTask: state.categories.isEmpty
+                              ? null
+                              : () => _showEntryEditorSheet(
+                                    context,
+                                    p,
+                                    categories: state.categories,
+                                    initialCategoryId: defaultCatId,
+                                    initialEntryType: NoteEntryType.task,
                                   ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    'No tasks or notes here yet.',
-                                    style: TextStyle(color: p.textMuted),
-                                  ),
-                                ],
-                              ),
-                            ),
+                        ),
+                        const SizedBox(height: 10),
+
+                        if (activeTasks.isEmpty && completedTasks.isEmpty)
+                          _buildSectionEmptyCard(
+                            p: p,
+                            isTaskSection: true,
+                            isFiltered: _searchQuery.isNotEmpty ||
+                                state.selectedCategoryId != null,
+                            onAdd: state.categories.isEmpty
+                                ? null
+                                : () => _showEntryEditorSheet(
+                                      context,
+                                      p,
+                                      categories: state.categories,
+                                      initialCategoryId: defaultCatId,
+                                      initialEntryType: NoteEntryType.task,
+                                    ),
                           )
-                        : ListView(
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 4, 16, 164),
-                            children: [
-                              if (activeNotes.isNotEmpty) ...[
-                                Container(
-                                  padding:
-                                      EdgeInsets.only(bottom: p.isAnime ? 6 : 4),
-                                  decoration: p.isAnime
-                                      ? const BoxDecoration(
-                                          border: Border(
-                                            bottom: BorderSide(
-                                              color: RhythmPalette.evaLine,
-                                            ),
-                                          ),
-                                        )
-                                      : null,
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
+                        else ...[
+                          for (int i = 0; i < activeTasks.length; i++) ...[
+                            _buildTaskCard(
+                              context,
+                              p: p,
+                              state: state,
+                              task: activeTasks[i],
+                              notifier: notifier,
+                            ),
+                            if (i < activeTasks.length - 1)
+                              const SizedBox(height: 10),
+                          ],
+
+                          // Completed Tasks Subsection (3-day auto-expiry + manual clear)
+                          if (completedTasks.isNotEmpty) ...[
+                            if (activeTasks.isNotEmpty)
+                              const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    borderRadius: p.borderRadius(10),
+                                    onTap: () => setState(
+                                      () => _showCompletedSection =
+                                          !_showCompletedSection,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
+                                      child: Row(
                                         children: [
-                                          if (!p.isAnime) ...[
-                                            const Icon(
-                                              Icons.check_box_rounded,
-                                              size: 17,
-                                              color: RhythmPalette.periwinkle,
-                                            ),
-                                            const SizedBox(width: 6),
-                                          ],
-                                          Text(
-                                            p.isAnime
-                                                ? '|| TASKS // DIRECTIVES ||'
-                                                : 'Tasks',
-                                            style: TextStyle(
-                                              fontFamily: p.isAnime
-                                                  ? 'monospace'
-                                                  : null,
-                                              fontSize: p.isAnime ? 13 : 15,
-                                              fontWeight: FontWeight.w700,
-                                              color: p.isAnime
-                                                  ? RhythmPalette.evaOrange
-                                                  : p.onCanvas,
+                                          Icon(
+                                            _showCompletedSection
+                                                ? Icons
+                                                    .keyboard_arrow_down_rounded
+                                                : Icons
+                                                    .keyboard_arrow_right_rounded,
+                                            size: 20,
+                                            color: p.textMuted,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  p.isAnime
+                                                      ? 'COMPLETED (${completedTasks.length})'
+                                                      : 'Completed (${completedTasks.length})',
+                                                  style: TextStyle(
+                                                    fontFamily: p.isAnime
+                                                        ? 'monospace'
+                                                        : null,
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: p.onCanvas,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  'Auto-deletes after 3 days',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: p.textMuted,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
                                         ],
                                       ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: p.periwinkleTint,
-                                          borderRadius: p.borderRadius(999),
-                                          border: p.isAnime
-                                              ? Border.all(
-                                                  color:
-                                                      RhythmPalette.evaOrange,
-                                                )
-                                              : null,
-                                        ),
-                                        child: Text(
-                                          p.isAnime
-                                              ? '${activeNotes.length} ACTIVE'
-                                              : '${activeNotes.length} Active',
-                                          style: TextStyle(
-                                            fontFamily:
-                                                p.isAnime ? 'monospace' : null,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: p.onPeriwinkleTint,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                TextButton.icon(
+                                  onPressed: () => _confirmClearCompleted(
+                                    context,
+                                    count: completedTasks.length,
+                                    categoryId: state.selectedCategoryId,
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: p.onCoralTint,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.delete_sweep_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Clear all',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                               ],
-                              for (int i = 0; i < activeNotes.length; i++) ...[
-                                _buildNoteCard(
+                            ),
+                            if (_showCompletedSection) ...[
+                              const SizedBox(height: 8),
+                              for (int i = 0;
+                                  i < completedTasks.length;
+                                  i++) ...[
+                                _buildTaskCard(
                                   context,
                                   p: p,
                                   state: state,
-                                  note: activeNotes[i],
+                                  task: completedTasks[i],
                                   notifier: notifier,
                                 ),
-                                if (i < activeNotes.length - 1)
+                                if (i < completedTasks.length - 1)
                                   const SizedBox(height: 10),
                               ],
-                              if (completedNotes.isNotEmpty) ...[
-                                if (activeNotes.isNotEmpty)
-                                  const SizedBox(height: 20),
-                                // Completed Section Header
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(12),
-                                        onTap: () => setState(
-                                          () => _showCompletedSection =
-                                              !_showCompletedSection,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 4,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                _showCompletedSection
-                                                    ? Icons
-                                                        .keyboard_arrow_down_rounded
-                                                    : Icons
-                                                        .keyboard_arrow_right_rounded,
-                                                size: 20,
-                                                color: p.textMuted,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      'Completed (${completedNotes.length})',
-                                                      style: TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        color: p.onCanvas,
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      'Auto-deletes after 3 days',
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        color: p.textMuted,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _confirmClearCompleted(
-                                        context,
-                                        count: completedNotes.length,
-                                        categoryId: state.selectedCategoryId,
-                                      ),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: p.onCoralTint,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 6,
-                                        ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.delete_sweep_rounded,
-                                        size: 16,
-                                      ),
-                                      label: const Text(
-                                        'Clear all',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (_showCompletedSection) ...[
-                                  const SizedBox(height: 8),
-                                  for (int i = 0;
-                                      i < completedNotes.length;
-                                      i++) ...[
-                                    _buildNoteCard(
-                                      context,
-                                      p: p,
-                                      state: state,
-                                      note: completedNotes[i],
-                                      notifier: notifier,
-                                    ),
-                                    if (i < completedNotes.length - 1)
-                                      const SizedBox(height: 10),
-                                  ],
-                                ],
-                              ],
                             ],
-                          ),
+                          ],
+                        ],
+
+                        const SizedBox(height: 22),
+
+                        // ==========================================
+                        // SECTION 2: NOTES (Freeform Field Data)
+                        // ==========================================
+                        _buildNotesSectionHeader(
+                          context,
+                          p: p,
+                          notesCount: freeformNotes.length,
+                          onQuickAddNote: state.categories.isEmpty
+                              ? null
+                              : () => _showEntryEditorSheet(
+                                    context,
+                                    p,
+                                    categories: state.categories,
+                                    initialCategoryId: defaultCatId,
+                                    initialEntryType: NoteEntryType.note,
+                                  ),
+                        ),
+                        const SizedBox(height: 10),
+
+                        if (freeformNotes.isEmpty)
+                          _buildSectionEmptyCard(
+                            p: p,
+                            isTaskSection: false,
+                            isFiltered: _searchQuery.isNotEmpty ||
+                                state.selectedCategoryId != null,
+                            onAdd: state.categories.isEmpty
+                                ? null
+                                : () => _showEntryEditorSheet(
+                                      context,
+                                      p,
+                                      categories: state.categories,
+                                      initialCategoryId: defaultCatId,
+                                      initialEntryType: NoteEntryType.note,
+                                    ),
+                          )
+                        else
+                          for (int i = 0; i < freeformNotes.length; i++) ...[
+                            _buildFreeformNoteCard(
+                              context,
+                              p: p,
+                              state: state,
+                              note: freeformNotes[i],
+                              index: i,
+                              notifier: notifier,
+                            ),
+                            if (i < freeformNotes.length - 1)
+                              const SizedBox(height: 10),
+                          ],
+                      ],
+                    ),
                   ),
                 ],
               );
@@ -511,37 +585,49 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           notesAsync.maybeWhen(
             data: (state) {
               if (state.categories.isEmpty) return const SizedBox.shrink();
+              final defaultCatId =
+                  state.selectedCategoryId ?? state.categories.first.id;
               return Positioned(
                 right: 16,
                 bottom: 92 + MediaQuery.of(context).padding.bottom * 0.4,
                 child: p.isAnime
-                    ? EvaChamferBox(
-                        cut: 8,
-                        borderColor: RhythmPalette.onEvaOrangeTint,
-                        backgroundColor: RhythmPalette.evaOrange,
-                        borderWidth: 1.2,
-                        padding: const EdgeInsets.all(13),
-                        onTap: () => _showNoteSheet(
-                          context,
-                          p,
-                          categories: state.categories,
-                          initialCategoryId: state.selectedCategoryId ??
-                              state.categories.first.id,
+                    ? Container(
+                        decoration: const BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x73D4773B),
+                              blurRadius: 18,
+                            ),
+                          ],
                         ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          size: 26,
-                          color: RhythmPalette.onEvaOrange,
+                        child: EvaChamferBox(
+                          cut: 8,
+                          borderColor: RhythmPalette.onEvaOrangeTint,
+                          backgroundColor: RhythmPalette.evaOrange,
+                          borderWidth: 1.2,
+                          padding: const EdgeInsets.all(13),
+                          onTap: () => _showEntryEditorSheet(
+                            context,
+                            p,
+                            categories: state.categories,
+                            initialCategoryId: defaultCatId,
+                            initialEntryType: NoteEntryType.task,
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            size: 26,
+                            color: RhythmPalette.onEvaOrange,
+                          ),
                         ),
                       )
                     : InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () => _showNoteSheet(
+                        onTap: () => _showEntryEditorSheet(
                           context,
                           p,
                           categories: state.categories,
-                          initialCategoryId: state.selectedCategoryId ??
-                              state.categories.first.id,
+                          initialCategoryId: defaultCatId,
+                          initialEntryType: NoteEntryType.task,
                         ),
                         child: Container(
                           width: 56,
@@ -573,27 +659,955 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     );
   }
 
-  Widget _buildNoteCard(
+  Widget _buildTasksSectionHeader(
+    BuildContext context, {
+    required RhythmPalette p,
+    required int activeCount,
+    required VoidCallback? onQuickAddTask,
+  }) {
+    return Container(
+      padding: EdgeInsets.only(bottom: p.isAnime ? 6 : 2),
+      decoration: p.isAnime
+          ? const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: RhythmPalette.evaLine),
+              ),
+            )
+          : null,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                if (!p.isAnime) ...[
+                  const Icon(
+                    Icons.check_box_rounded,
+                    size: 17,
+                    color: RhythmPalette.periwinkle,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    p.isAnime ? '|| TASKS // DIRECTIVES ||' : 'Tasks',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: p.isAnime ? RhythmPalette.evaOrange : p.onCanvas,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.isAnime
+                      ? RhythmPalette.evaOrangeTint
+                      : p.periwinkleTint,
+                  borderRadius: p.borderRadius(999),
+                  border: p.isAnime
+                      ? Border.all(color: RhythmPalette.evaOrange)
+                      : null,
+                ),
+                child: Text(
+                  p.isAnime ? '$activeCount ACTIVE' : '$activeCount Active',
+                  style: TextStyle(
+                    fontFamily: p.isAnime ? 'monospace' : null,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.isAnime
+                        ? RhythmPalette.onEvaOrangeTint
+                        : p.onPeriwinkleTint,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (onQuickAddTask != null) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: p.borderRadius(999),
+                  onTap: onQuickAddTask,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color:
+                          p.isAnime ? RhythmPalette.evaCard : p.surfaceContainer,
+                      borderRadius: p.borderRadius(999),
+                      border: Border.all(
+                        color: p.isAnime
+                            ? RhythmPalette.evaOrange
+                            : p.borderSubtle,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 15,
+                      color: p.isAnime
+                          ? RhythmPalette.onEvaOrangeTint
+                          : p.onPeriwinkleTint,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotesSectionHeader(
+    BuildContext context, {
+    required RhythmPalette p,
+    required int notesCount,
+    required VoidCallback? onQuickAddNote,
+  }) {
+    final labelText = p.isAnime
+        ? '$notesCount ${notesCount == 1 ? 'NOTE' : 'NOTES'}'
+        : '$notesCount ${notesCount == 1 ? 'Note' : 'Notes'}';
+
+    return Container(
+      padding: EdgeInsets.only(bottom: p.isAnime ? 6 : 2),
+      decoration: p.isAnime
+          ? const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: RhythmPalette.evaLine),
+              ),
+            )
+          : null,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                if (!p.isAnime) ...[
+                  const Icon(
+                    Icons.sticky_note_2_rounded,
+                    size: 17,
+                    color: RhythmPalette.peach,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    p.isAnime ? '|| NOTES // FIELD DATA ||' : 'Notes',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: p.isAnime ? RhythmPalette.evaGreen : p.onCanvas,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.isAnime ? RhythmPalette.evaGreenTint : p.peachTint,
+                  borderRadius: p.borderRadius(999),
+                  border: p.isAnime
+                      ? Border.all(color: RhythmPalette.evaGreen)
+                      : null,
+                ),
+                child: Text(
+                  labelText,
+                  style: TextStyle(
+                    fontFamily: p.isAnime ? 'monospace' : null,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.isAnime
+                        ? RhythmPalette.onEvaGreenTint
+                        : p.onPeachTint,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (onQuickAddNote != null) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: p.borderRadius(999),
+                  onTap: onQuickAddNote,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color:
+                          p.isAnime ? RhythmPalette.evaCard : p.surfaceContainer,
+                      borderRadius: p.borderRadius(999),
+                      border: Border.all(
+                        color: p.isAnime
+                            ? RhythmPalette.evaGreen
+                            : p.borderSubtle,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 15,
+                      color: p.isAnime
+                          ? RhythmPalette.onEvaGreenTint
+                          : p.onPeachTint,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionEmptyCard({
+    required RhythmPalette p,
+    required bool isTaskSection,
+    required bool isFiltered,
+    required VoidCallback? onAdd,
+  }) {
+    final accent = isTaskSection
+        ? (p.isAnime ? RhythmPalette.evaOrange : RhythmPalette.periwinkle)
+        : (p.isAnime ? RhythmPalette.evaGreen : RhythmPalette.peach);
+    final title = isFiltered
+        ? (isTaskSection ? 'No matching tasks' : 'No matching notes')
+        : (isTaskSection
+            ? 'No active tasks yet'
+            : 'No freeform notes yet');
+    final subtitle = isTaskSection
+        ? 'Tap to create a checklist task with nested subtasks.'
+        : 'Tap to capture project ideas, summaries, or field notes.';
+
+    return RhythmCard(
+      palette: p,
+      borderRadius: 16,
+      evaBorderColor: RhythmPalette.evaLine,
+      evaLeftAccent: p.isAnime ? accent : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      onTap: onAdd,
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: p.isAnime
+                  ? (isTaskSection
+                      ? RhythmPalette.evaOrangeTint
+                      : RhythmPalette.evaGreenTint)
+                  : (isTaskSection ? p.periwinkleTint : p.peachTint),
+              borderRadius: p.borderRadius(10),
+              border: p.isAnime ? Border.all(color: accent) : null,
+            ),
+            child: Icon(
+              isTaskSection
+                  ? Icons.checklist_rounded
+                  : Icons.sticky_note_2_outlined,
+              size: 18,
+              color: p.isAnime
+                  ? (isTaskSection
+                      ? RhythmPalette.onEvaOrangeTint
+                      : RhythmPalette.onEvaGreenTint)
+                  : (isTaskSection ? p.onPeriwinkleTint : p.onPeachTint),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.onCanvas,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: p.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTaskCard(
     BuildContext context, {
     required RhythmPalette p,
     required NotesState state,
-    required NoteModel note,
+    required NoteModel task,
     required NotesNotifier notifier,
   }) {
-    final category = state.categoryById(note.categoryId);
-    final (catBg, catFg) =
-        category != null ? _categoryTint(category, p) : (p.skyTint, p.onSkyTint);
-    final expiryText = note.expiryLabel;
+    final category = state.categoryById(task.categoryId);
+    final (catBg, catFg, catBorder) = category != null
+        ? _categoryColors(category, p, forFilterChip: false)
+        : (p.skyTint, p.onSkyTint, RhythmPalette.evaOrange);
+    final expiryText = task.expiryLabel;
+    final expanded = _isTaskExpanded(task);
+    final hasSubtasks = task.subtasks.isNotEmpty;
+    final doneSubs = task.completedSubtasksCount;
+    final totalSubs = task.subtasks.length;
+    final isPartial = !task.isCompleted && doneSubs > 0;
+    final highlightEvaBorder =
+        !task.isCompleted && (expanded && hasSubtasks || isPartial);
 
     return Dismissible(
-      key: ValueKey('note_${note.id}'),
+      key: ValueKey('task_${task.id}'),
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
           color: p.coralTint,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: p.borderRadius(16),
+          border: p.isAnime ? Border.all(color: RhythmPalette.evaRed) : null,
+        ),
+        child: Icon(
+          Icons.delete_outline_rounded,
+          color: p.onCoralTint,
+        ),
+      ),
+      onDismissed: (_) => notifier.deleteNote(task.id),
+      child: RhythmCard(
+        palette: p,
+        borderRadius: 16,
+        evaBorderColor: highlightEvaBorder
+            ? RhythmPalette.evaOrange
+            : RhythmPalette.evaLine,
+        padding: EdgeInsets.all(p.isAnime ? 14 : 16),
+        onTap: () => _showEntryEditorSheet(
+          context,
+          p,
+          categories: state.categories,
+          initialCategoryId: task.categoryId,
+          initialEntryType: NoteEntryType.task,
+          editingNote: task,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Parent Task Header Row
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Parent Checkbox (Empty / Partial Square / Completed Check)
+                InkWell(
+                  borderRadius: p.borderRadius(6),
+                  onTap: () => notifier.toggleNoteCompleted(task),
+                  child: Container(
+                    width: p.isAnime ? 20 : 24,
+                    height: p.isAnime ? 20 : 24,
+                    decoration: BoxDecoration(
+                      color: task.isCompleted
+                          ? (p.isAnime
+                              ? RhythmPalette.evaGreen
+                              : RhythmPalette.mint)
+                          : (p.isAnime
+                              ? RhythmPalette.evaInset
+                              : Colors.transparent),
+                      borderRadius: p.borderRadius(6),
+                      border: task.isCompleted
+                          ? null
+                          : Border.all(
+                              color: isPartial
+                                  ? (p.isAnime
+                                      ? RhythmPalette.evaOrange
+                                      : RhythmPalette.periwinkle
+                                          .withValues(alpha: 0.7))
+                                  : (p.isAnime
+                                      ? RhythmPalette.evaLine
+                                      : p.borderSubtle),
+                              width: p.isAnime ? 1.5 : 2,
+                            ),
+                    ),
+                    alignment: Alignment.center,
+                    child: task.isCompleted
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: p.isAnime ? 14 : 16,
+                            color: p.isAnime
+                                ? RhythmPalette.onEvaGreen
+                                : RhythmPalette.onMint,
+                          )
+                        : isPartial
+                            ? Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: p.isAnime
+                                      ? RhythmPalette.evaOrange
+                                      : RhythmPalette.periwinkle
+                                          .withValues(alpha: 0.5),
+                                  borderRadius: p.borderRadius(3),
+                                ),
+                              )
+                            : null,
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // Task Title + Badges (Category, Subtask Ratio 1/3, Deadline, Expiry)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: task.isCompleted ? p.textMuted : p.onCanvas,
+                          decoration: task.isCompleted
+                              ? TextDecoration.lineThrough
+                              : null,
+                        ),
+                      ),
+                      if (task.content.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          task.content,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: p.textMuted,
+                          ),
+                        ),
+                      ],
+                      if (category != null ||
+                          hasSubtasks ||
+                          task.formattedDue != null ||
+                          expiryText != null) ...[
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (category != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: catBg,
+                                  borderRadius: p.borderRadius(999),
+                                  border: p.isAnime
+                                      ? Border.all(
+                                          color:
+                                              catBorder.withValues(alpha: 0.65),
+                                        )
+                                      : null,
+                                ),
+                                child: Text(
+                                  category.name,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: catFg,
+                                  ),
+                                ),
+                              ),
+                            if (hasSubtasks)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: doneSubs == totalSubs
+                                      ? (p.isAnime
+                                          ? RhythmPalette.evaGreenTint
+                                          : p.mintTint)
+                                      : (p.isAnime
+                                          ? RhythmPalette.evaInset
+                                          : p.surfaceInset),
+                                  borderRadius: p.borderRadius(999),
+                                  border: p.isAnime
+                                      ? Border.all(
+                                          color: doneSubs == totalSubs
+                                              ? RhythmPalette.evaGreen
+                                              : RhythmPalette.evaLine,
+                                        )
+                                      : null,
+                                ),
+                                child: Text(
+                                  '$doneSubs/$totalSubs',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: doneSubs == totalSubs
+                                        ? (p.isAnime
+                                            ? RhythmPalette.onEvaGreenTint
+                                            : p.onMintTint)
+                                        : p.textMuted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (task.formattedDue != null)
+                              _DeadlineBadge(
+                                label:
+                                    task.reminderLabel != null && !task.isCompleted
+                                        ? '${task.formattedDue!} • 🔔'
+                                        : task.formattedDue!,
+                                isOverdue: task.isOverdue,
+                                isDueToday: task.isDueToday,
+                                isCompleted: task.isCompleted,
+                                palette: p,
+                              ),
+                            if (expiryText != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: p.surfaceInset,
+                                  borderRadius: p.borderRadius(999),
+                                  border: p.isAnime
+                                      ? Border.all(color: RhythmPalette.evaLine)
+                                      : null,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.auto_delete_outlined,
+                                      size: 12,
+                                      color: p.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      expiryText,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+
+                // Right Action Icons: Pin / Delete + Subtask Expand Toggle
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (task.isCompleted)
+                      InkWell(
+                        borderRadius: p.borderRadius(999),
+                        onTap: () => notifier.deleteNote(task.id),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: p.onCoralTint,
+                          ),
+                        ),
+                      )
+                    else
+                      InkWell(
+                        borderRadius: p.borderRadius(999),
+                        onTap: () => notifier.toggleNotePinned(task),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            task.isPinnedToPopup
+                                ? Icons.push_pin_rounded
+                                : Icons.push_pin_outlined,
+                            size: 19,
+                            color: task.isPinnedToPopup
+                                ? (p.isAnime
+                                    ? RhythmPalette.evaOrange
+                                    : RhythmPalette.peach)
+                                : p.textMuted,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    InkWell(
+                      borderRadius: p.borderRadius(999),
+                      onTap: () => _toggleTaskExpanded(task),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: p.isAnime
+                              ? RhythmPalette.evaInset
+                              : Colors.transparent,
+                          borderRadius: p.borderRadius(999),
+                          border: p.isAnime
+                              ? Border.all(color: RhythmPalette.evaLine)
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          expanded
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 19,
+                          color: p.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            // Nested Subtasks Block (with vertical left accent bar + inline Add Subtask)
+            if (expanded) ...[
+              const SizedBox(height: 12),
+              Container(
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.only(left: 12),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      width: 2,
+                      color: p.isAnime
+                          ? RhythmPalette.evaOrange.withValues(alpha: 0.7)
+                          : p.borderSubtle,
+                    ),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (int s = 0; s < task.subtasks.length; s++) ...[
+                      _buildSubtaskRow(
+                        p: p,
+                        parentTask: task,
+                        subtask: task.subtasks[s],
+                        notifier: notifier,
+                      ),
+                      if (s < task.subtasks.length - 1)
+                        const SizedBox(height: 8),
+                    ],
+                    if (task.subtasks.isNotEmpty) const SizedBox(height: 8),
+
+                    // Inline Add Subtask Input or "+ Add subtask" Button
+                    if (_addingSubtaskForTaskId == task.id)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 34,
+                              child: TextField(
+                                controller: _inlineSubtaskController,
+                                autofocus: true,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: p.onCanvas,
+                                ),
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (val) =>
+                                    _submitInlineSubtask(task.id, notifier),
+                                decoration: InputDecoration(
+                                  hintText: 'Add subtask...',
+                                  hintStyle: TextStyle(
+                                    fontSize: 13,
+                                    color: p.textMuted,
+                                  ),
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  filled: true,
+                                  fillColor: p.surfaceInset,
+                                  border: OutlineInputBorder(
+                                    borderRadius: p.borderRadius(8),
+                                    borderSide: BorderSide(
+                                      color: p.isAnime
+                                          ? RhythmPalette.evaOrange
+                                          : p.borderSubtle,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: p.borderRadius(8),
+                                    borderSide: BorderSide(
+                                      color: p.isAnime
+                                          ? RhythmPalette.evaOrange
+                                          : p.borderSubtle,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            borderRadius: p.borderRadius(8),
+                            onTap: () =>
+                                _submitInlineSubtask(task.id, notifier),
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: p.isAnime
+                                    ? RhythmPalette.evaOrange
+                                    : RhythmPalette.periwinkle,
+                                borderRadius: p.borderRadius(8),
+                              ),
+                              child: Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: p.isAnime
+                                    ? RhythmPalette.onEvaOrange
+                                    : RhythmPalette.onPeriwinkle,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          InkWell(
+                            borderRadius: p.borderRadius(8),
+                            onTap: () {
+                              setState(() {
+                                _addingSubtaskForTaskId = null;
+                                _inlineSubtaskController.clear();
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 17,
+                                color: p.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      InkWell(
+                        borderRadius: p.borderRadius(6),
+                        onTap: () {
+                          setState(() {
+                            _addingSubtaskForTaskId = task.id;
+                            _expandedEmptyTaskIds.add(task.id);
+                            _collapsedTaskIds.remove(task.id);
+                            _inlineSubtaskController.clear();
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 2,
+                            horizontal: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.add_rounded,
+                                size: 15,
+                                color: p.isAnime
+                                    ? RhythmPalette.onEvaOrangeTint
+                                    : p.onPeriwinkleTint,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Add subtask',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.isAnime
+                                      ? RhythmPalette.onEvaOrangeTint
+                                      : p.onPeriwinkleTint,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submitInlineSubtask(
+    int taskId,
+    NotesNotifier notifier,
+  ) async {
+    final text = _inlineSubtaskController.text.trim();
+    if (text.isEmpty) {
+      setState(() {
+        _addingSubtaskForTaskId = null;
+        _inlineSubtaskController.clear();
+      });
+      return;
+    }
+    _inlineSubtaskController.clear();
+    await notifier.addSubtask(noteId: taskId, title: text);
+    if (mounted) {
+      setState(() {
+        _collapsedTaskIds.remove(taskId);
+      });
+    }
+  }
+
+  Widget _buildSubtaskRow({
+    required RhythmPalette p,
+    required NoteModel parentTask,
+    required SubtaskModel subtask,
+    required NotesNotifier notifier,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            borderRadius: p.borderRadius(6),
+            onTap: () => notifier.toggleSubtaskCompleted(
+              parentTask: parentTask,
+              subtask: subtask,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: p.isAnime ? 16 : 20,
+                    height: p.isAnime ? 16 : 20,
+                    decoration: BoxDecoration(
+                      color: subtask.isCompleted
+                          ? (p.isAnime
+                              ? RhythmPalette.evaGreen
+                              : RhythmPalette.mint)
+                          : (p.isAnime
+                              ? RhythmPalette.evaInset
+                              : Colors.transparent),
+                      borderRadius: p.borderRadius(5),
+                      border: subtask.isCompleted
+                          ? null
+                          : Border.all(
+                              color: p.isAnime
+                                  ? RhythmPalette.evaLine
+                                  : p.borderSubtle,
+                              width: p.isAnime ? 1.5 : 2,
+                            ),
+                    ),
+                    alignment: Alignment.center,
+                    child: subtask.isCompleted
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: p.isAnime ? 12 : 13,
+                            color: p.isAnime
+                                ? RhythmPalette.onEvaGreen
+                                : RhythmPalette.onMint,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      subtask.title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: subtask.isCompleted ? p.textMuted : p.onCanvas,
+                        decoration: subtask.isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        InkWell(
+          borderRadius: p.borderRadius(999),
+          onTap: () => notifier.deleteSubtask(
+            noteId: parentTask.id,
+            subtaskId: subtask.id,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Icon(
+              Icons.close_rounded,
+              size: 15,
+              color: p.textMuted.withValues(alpha: 0.65),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFreeformNoteCard(
+    BuildContext context, {
+    required RhythmPalette p,
+    required NotesState state,
+    required NoteModel note,
+    required int index,
+    required NotesNotifier notifier,
+  }) {
+    final category = state.categoryById(note.categoryId);
+    final (catBg, catFg, catBorder) = category != null
+        ? _categoryColors(category, p, forFilterChip: false)
+        : (
+            p.isAnime ? RhythmPalette.evaOrangeTint : p.peachTint,
+            p.isAnime ? RhythmPalette.onEvaOrangeTint : p.onPeachTint,
+            RhythmPalette.evaOrange,
+          );
+
+    // Alternating / category-matched left 4px accent bar in Evangelion HUD
+    final evaLeftBarColor = category != null
+        ? catBorder
+        : (index.isEven ? RhythmPalette.evaOrange : RhythmPalette.evaGreen);
+
+    return Dismissible(
+      key: ValueKey('freeform_note_${note.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: p.coralTint,
+          borderRadius: p.borderRadius(16),
+          border: p.isAnime ? Border.all(color: RhythmPalette.evaRed) : null,
         ),
         child: Icon(
           Icons.delete_outline_rounded,
@@ -603,168 +1617,116 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       onDismissed: (_) => notifier.deleteNote(note.id),
       child: RhythmCard(
         palette: p,
-        onTap: () => _showNoteSheet(
+        borderRadius: 16,
+        evaBorderColor: note.isPinnedToPopup
+            ? RhythmPalette.evaGreen
+            : RhythmPalette.evaLine,
+        evaLeftAccent: p.isAnime ? evaLeftBarColor : null,
+        padding: EdgeInsets.all(p.isAnime ? 14 : 16),
+        onTap: () => _showEntryEditorSheet(
           context,
           p,
           categories: state.categories,
           initialCategoryId: note.categoryId,
+          initialEntryType: NoteEntryType.note,
           editingNote: note,
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Chunky Rounded Square Checkbox
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => notifier.toggleNoteCompleted(note),
-              child: Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color:
-                      note.isCompleted ? RhythmPalette.mint : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: note.isCompleted
-                        ? RhythmPalette.mint
-                        : (p.isAnime ? p.inkOutline : p.borderSubtle),
-                    width: 2,
-                  ),
-                ),
-                child: note.isCompleted
-                    ? const Icon(
-                        Icons.check_rounded,
-                        size: 16,
-                        color: RhythmPalette.onMint,
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
                     note.title,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: note.isCompleted ? p.textMuted : p.onCanvas,
-                      decoration:
-                          note.isCompleted ? TextDecoration.lineThrough : null,
+                      color: p.onCanvas,
                     ),
                   ),
-                  if (note.content.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      note.content,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: p.textMuted,
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  borderRadius: p.borderRadius(999),
+                  onTap: () => notifier.toggleNotePinned(note),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(
+                      note.isPinnedToPopup
+                          ? Icons.push_pin_rounded
+                          : Icons.push_pin_outlined,
+                      size: 18,
+                      color: note.isPinnedToPopup
+                          ? (p.isAnime
+                              ? RhythmPalette.evaGreen
+                              : RhythmPalette.peach)
+                          : p.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (note.content.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                note.content,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.38,
+                  color: p.textMuted,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (category != null)
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: catBg,
+                        borderRadius: p.borderRadius(999),
+                        border: p.isAnime
+                            ? Border.all(
+                                color: catBorder.withValues(alpha: 0.6),
+                              )
+                            : null,
+                      ),
+                      child: Text(
+                        category.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: catFg,
+                        ),
                       ),
                     ),
-                  ],
-                  if (category != null ||
-                      note.formattedDue != null ||
-                      expiryText != null) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (category != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: catBg,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              category.name,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: catFg,
-                              ),
-                            ),
-                          ),
-                        if (note.formattedDue != null)
-                          _DeadlineBadge(
-                            label: note.reminderLabel != null && !note.isCompleted
-                                ? '${note.formattedDue!} • 🔔'
-                                : note.formattedDue!,
-                            isOverdue: note.isOverdue,
-                            isDueToday: note.isDueToday,
-                            isCompleted: note.isCompleted,
-                            palette: p,
-                          ),
-                        if (expiryText != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: p.surfaceInset,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.auto_delete_outlined,
-                                  size: 12,
-                                  color: p.textMuted,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  expiryText,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
+                  )
+                else
+                  const SizedBox.shrink(),
+                const SizedBox(width: 8),
+                Text(
+                  note.formattedTimestamp,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    color: p.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
-            if (note.isCompleted)
-              IconButton(
-                tooltip: 'Delete permanently',
-                onPressed: () => notifier.deleteNote(note.id),
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 20,
-                  color: p.onCoralTint,
-                ),
-              )
-            else
-              IconButton(
-                tooltip: note.isPinnedToPopup
-                    ? 'Unpin from blocker pop-up'
-                    : 'Pin to blocker pop-up',
-                onPressed: () => notifier.toggleNotePinned(note),
-                icon: Icon(
-                  note.isPinnedToPopup
-                      ? Icons.push_pin_rounded
-                      : Icons.push_pin_outlined,
-                  size: 20,
-                  color: note.isPinnedToPopup
-                      ? RhythmPalette.peach
-                      : p.textMuted,
-                ),
-              ),
           ],
         ),
       ),
@@ -802,18 +1764,62 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     }
   }
 
-  (Color, Color) _categoryTint(CategoryModel cat, RhythmPalette p) {
+  (Color, Color, Color) _categoryColors(
+    CategoryModel cat,
+    RhythmPalette p, {
+    required bool forFilterChip,
+  }) {
     final lower = cat.name.toLowerCase();
-    if (lower.contains('belanja') || cat.colorHex.contains('34D399')) {
-      return (p.mintTint, p.onMintTint);
+    final isMint = lower.contains('belanja') ||
+        cat.colorHex.contains('34D399') ||
+        cat.colorHex.contains('5A9987');
+    final isIdea = lower.contains('ide') ||
+        cat.colorHex.contains('FB923C') ||
+        cat.colorHex.contains('FBBF24') ||
+        cat.colorHex.contains('C49668');
+    final isCoral = lower.contains('penting') ||
+        cat.colorHex.contains('F87171') ||
+        cat.colorHex.contains('C27078');
+
+    if (p.isAnime) {
+      if (isMint) {
+        return (
+          RhythmPalette.evaGreenTint,
+          RhythmPalette.onEvaGreenTint,
+          RhythmPalette.evaGreen,
+        );
+      }
+      if (isCoral) {
+        return (
+          RhythmPalette.evaRedTint,
+          RhythmPalette.onEvaRedTint,
+          RhythmPalette.evaRed,
+        );
+      }
+      if (isIdea && forFilterChip) {
+        return (
+          RhythmPalette.evaInset,
+          RhythmPalette.evaMuted,
+          RhythmPalette.evaLine,
+        );
+      }
+      return (
+        RhythmPalette.evaOrangeTint,
+        RhythmPalette.onEvaOrangeTint,
+        RhythmPalette.evaOrange,
+      );
     }
-    if (lower.contains('ide') || cat.colorHex.contains('FB923C') || cat.colorHex.contains('FBBF24')) {
-      return (p.peachTint, p.onPeachTint);
+
+    if (isMint) {
+      return (p.mintTint, p.onMintTint, RhythmPalette.mint);
     }
-    if (lower.contains('penting') || cat.colorHex.contains('F87171')) {
-      return (p.coralTint, p.onCoralTint);
+    if (isIdea) {
+      return (p.peachTint, p.onPeachTint, RhythmPalette.peach);
     }
-    return (p.skyTint, p.onSkyTint);
+    if (isCoral) {
+      return (p.coralTint, p.onCoralTint, RhythmPalette.coral);
+    }
+    return (p.skyTint, p.onSkyTint, RhythmPalette.sky);
   }
 
   Future<void> _showManageCategoriesSheet(
@@ -824,8 +1830,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: p.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(p.isAnime ? 0 : 28),
+        ),
+        side: p.isAnime
+            ? const BorderSide(color: RhythmPalette.evaOrange, width: 1.5)
+            : BorderSide.none,
       ),
       builder: (sheetCtx) => Consumer(
         builder: (context, sheetRef, _) {
@@ -846,8 +1857,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: p.borderSubtle,
-                        borderRadius: BorderRadius.circular(999),
+                        color:
+                            p.isAnime ? RhythmPalette.evaLine : p.borderSubtle,
+                        borderRadius: p.borderRadius(999),
                       ),
                     ),
                   ),
@@ -856,15 +1868,19 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Manage Categories',
+                        p.isAnime
+                            ? '|| MANAGE CATEGORIES ||'
+                            : 'Manage Categories',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontFamily: p.isAnime ? 'monospace' : null,
+                          fontSize: p.isAnime ? 15 : 18,
                           fontWeight: FontWeight.w700,
-                          color: p.onCanvas,
+                          color:
+                              p.isAnime ? RhythmPalette.evaOrange : p.onCanvas,
                         ),
                       ),
                       InkWell(
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: p.borderRadius(999),
                         onTap: () => _showAddCategoryDialog(context, p),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -872,24 +1888,30 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: RhythmPalette.periwinkle,
-                            borderRadius: BorderRadius.circular(999),
+                            color: p.isAnime
+                                ? RhythmPalette.evaOrange
+                                : RhythmPalette.periwinkle,
+                            borderRadius: p.borderRadius(999),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.add_rounded,
                                 size: 15,
-                                color: RhythmPalette.onPeriwinkle,
+                                color: p.isAnime
+                                    ? RhythmPalette.onEvaOrange
+                                    : RhythmPalette.onPeriwinkle,
                               ),
-                              SizedBox(width: 4),
+                              const SizedBox(width: 4),
                               Text(
                                 'New',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: RhythmPalette.onPeriwinkle,
+                                  color: p.isAnime
+                                      ? RhythmPalette.onEvaOrange
+                                      : RhythmPalette.onPeriwinkle,
                                 ),
                               ),
                             ],
@@ -909,9 +1931,16 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                         final cat = categories[index];
                         final activeTasksCount = notes
                             .where(
-                              (n) => n.categoryId == cat.id && !n.isCompleted,
+                              (n) =>
+                                  n.categoryId == cat.id &&
+                                  n.isTask &&
+                                  !n.isCompleted,
                             )
                             .length;
+                        final notesCount = notes
+                            .where((n) => n.categoryId == cat.id && n.isNote)
+                            .length;
+
                         return Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -919,7 +1948,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: p.surfaceInset,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: p.borderRadius(16),
+                            border: p.isAnime
+                                ? Border.all(color: RhythmPalette.evaLine)
+                                : null,
                           ),
                           child: Row(
                             children: [
@@ -928,7 +1960,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                 height: 14,
                                 decoration: BoxDecoration(
                                   color: cat.color,
-                                  shape: BoxShape.circle,
+                                  shape: p.isAnime
+                                      ? BoxShape.rectangle
+                                      : BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -945,7 +1979,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '$activeTasksCount active task${activeTasksCount == 1 ? '' : 's'}',
+                                      '$activeTasksCount active task${activeTasksCount == 1 ? '' : 's'} • $notesCount note${notesCount == 1 ? '' : 's'}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: p.textMuted,
@@ -955,7 +1989,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                 ),
                               ),
                               InkWell(
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: p.borderRadius(999),
                                 onTap: () => _showAddCategoryDialog(
                                   context,
                                   p,
@@ -966,7 +2000,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                   height: 34,
                                   decoration: BoxDecoration(
                                     color: p.surfaceContainer,
-                                    shape: BoxShape.circle,
+                                    borderRadius: p.borderRadius(999),
+                                    border: p.isAnime
+                                        ? Border.all(
+                                            color: RhythmPalette.evaLine,
+                                          )
+                                        : null,
                                   ),
                                   child: Icon(
                                     Icons.edit_rounded,
@@ -977,13 +2016,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                               ),
                               const SizedBox(width: 8),
                               InkWell(
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: p.borderRadius(999),
                                 onTap: categories.length <= 1
                                     ? null
                                     : () => _confirmDeleteCategory(
                                           context,
                                           cat,
-                                          activeTasksCount,
+                                          activeTasksCount + notesCount,
                                         ),
                                 child: Container(
                                   width: 34,
@@ -992,7 +2031,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                                     color: categories.length <= 1
                                         ? p.surfaceContainer
                                         : p.coralTint,
-                                    shape: BoxShape.circle,
+                                    borderRadius: p.borderRadius(999),
+                                    border: p.isAnime
+                                        ? Border.all(
+                                            color: categories.length <= 1
+                                                ? RhythmPalette.evaLine
+                                                : RhythmPalette.evaRed,
+                                          )
+                                        : null,
                                   ),
                                   child: Icon(
                                     Icons.delete_outline_rounded,
@@ -1012,7 +2058,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   const SizedBox(height: 12),
                   Center(
                     child: Text(
-                      'Deleting a category will also remove tasks inside it.',
+                      'Deleting a category will also remove tasks & notes inside it.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: p.textMuted),
                     ),
@@ -1029,15 +2075,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   Future<void> _confirmDeleteCategory(
     BuildContext context,
     CategoryModel cat,
-    int activeTasksCount,
+    int itemsCount,
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: Text('Delete "${cat.name}"?'),
         content: Text(
-          activeTasksCount > 0
-              ? 'This will permanently delete this category and its tasks ($activeTasksCount active).'
+          itemsCount > 0
+              ? 'This will permanently delete this category and its $itemsCount item(s).'
               : 'Delete this category permanently?',
         ),
         actions: [
@@ -1084,58 +2130,32 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     );
   }
 
-  Future<void> _showNoteSheet(
+  Future<void> _showEntryEditorSheet(
     BuildContext context,
     RhythmPalette p, {
     required List<CategoryModel> categories,
     required int initialCategoryId,
+    required NoteEntryType initialEntryType,
     NoteModel? editingNote,
   }) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: p.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(p.isAnime ? 0 : 28),
+        ),
+        side: p.isAnime
+            ? const BorderSide(color: RhythmPalette.evaOrange, width: 1.5)
+            : BorderSide.none,
       ),
-      builder: (_) => _NoteEditorSheet(
+      builder: (_) => _EntryEditorSheet(
         palette: p,
         categories: categories,
         initialCategoryId: initialCategoryId,
+        initialEntryType: editingNote?.entryType ?? initialEntryType,
         editingNote: editingNote,
-        onSave: ({
-          required int categoryId,
-          required String title,
-          required String content,
-          required bool isPinnedToPopup,
-          int? dueAt,
-          int? reminderOffsetMinutes,
-        }) async {
-          final notifier = ref.read(notesProvider.notifier);
-          if (editingNote == null) {
-            await notifier.addNote(
-              categoryId: categoryId,
-              title: title,
-              content: content,
-              isPinnedToPopup: isPinnedToPopup,
-              dueAt: dueAt,
-              reminderOffsetMinutes: reminderOffsetMinutes,
-            );
-          } else {
-            await notifier.updateNote(
-              id: editingNote.id,
-              categoryId: categoryId,
-              title: title,
-              content: content,
-              isPinnedToPopup: isPinnedToPopup,
-              dueAt: dueAt,
-              reminderOffsetMinutes: reminderOffsetMinutes,
-            );
-          }
-        },
-        onDelete: editingNote == null
-            ? null
-            : () => ref.read(notesProvider.notifier).deleteNote(editingNote.id),
       ),
     );
   }
@@ -1192,7 +2212,7 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
           TextField(
             controller: _nameController,
             decoration: const InputDecoration(
-              hintText: 'e.g. Study, Groceries, Ideas',
+              hintText: 'e.g. Tugas, Belanja, Ide Proyek',
             ),
           ),
           const SizedBox(height: 14),
@@ -1212,7 +2232,7 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
                   height: 30,
                   decoration: BoxDecoration(
                     color: color,
-                    shape: BoxShape.circle,
+                    shape: p.isAnime ? BoxShape.rectangle : BoxShape.circle,
                     border: isSelected
                         ? Border.all(color: p.onCanvas, width: 2.5)
                         : null,
@@ -1248,50 +2268,46 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
   }
 }
 
-class _NoteEditorSheet extends StatefulWidget {
-  const _NoteEditorSheet({
+class _EntryEditorSheet extends ConsumerStatefulWidget {
+  const _EntryEditorSheet({
     required this.palette,
     required this.categories,
     required this.initialCategoryId,
-    required this.onSave,
+    required this.initialEntryType,
     this.editingNote,
-    this.onDelete,
   });
 
   final RhythmPalette palette;
   final List<CategoryModel> categories;
   final int initialCategoryId;
+  final NoteEntryType initialEntryType;
   final NoteModel? editingNote;
-  final Future<void> Function({
-    required int categoryId,
-    required String title,
-    required String content,
-    required bool isPinnedToPopup,
-    int? dueAt,
-    int? reminderOffsetMinutes,
-  }) onSave;
-  final Future<void> Function()? onDelete;
 
   @override
-  State<_NoteEditorSheet> createState() => _NoteEditorSheetState();
+  ConsumerState<_EntryEditorSheet> createState() => _EntryEditorSheetState();
 }
 
-class _NoteEditorSheetState extends State<_NoteEditorSheet> {
+class _EntryEditorSheetState extends ConsumerState<_EntryEditorSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
+  late final TextEditingController _newSubtaskController;
+  late NoteEntryType _entryType;
   late int _selectedCategoryId;
   late bool _isPinned;
   DateTime? _selectedDeadline;
   int? _reminderOffsetMinutes;
+  final List<String> _draftSubtasks = <String>[];
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    _entryType = widget.initialEntryType;
     _titleController =
         TextEditingController(text: widget.editingNote?.title ?? '');
     _contentController =
         TextEditingController(text: widget.editingNote?.content ?? '');
+    _newSubtaskController = TextEditingController();
     final hasInitial =
         widget.categories.any((c) => c.id == widget.initialCategoryId);
     _selectedCategoryId =
@@ -1305,336 +2321,862 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
   void dispose() {
     _titleController.dispose();
     _contentController.dispose();
+    _newSubtaskController.dispose();
     super.dispose();
+  }
+
+  Future<void> _addSubtaskInSheet(NoteModel? liveTask) async {
+    final text = _newSubtaskController.text.trim();
+    if (text.isEmpty) return;
+    _newSubtaskController.clear();
+    if (liveTask != null) {
+      await ref
+          .read(notesProvider.notifier)
+          .addSubtask(noteId: liveTask.id, title: text);
+    } else {
+      setState(() {
+        _draftSubtasks.add(text);
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isTaskMode = _entryType == NoteEntryType.task;
+    final notifier = ref.read(notesProvider.notifier);
+
+    // Pantau subtask secara live saat mengedit task yang sudah ada
+    NoteModel? liveEditingNote = widget.editingNote;
+    if (widget.editingNote != null) {
+      final liveList = ref.watch(notesProvider).value?.notes;
+      if (liveList != null) {
+        for (final n in liveList) {
+          if (n.id == widget.editingNote!.id) {
+            liveEditingNote = n;
+            break;
+          }
+        }
+      }
+    }
+
+    final activeAccent = isTaskMode
+        ? (p.isAnime ? RhythmPalette.evaOrange : RhythmPalette.periwinkle)
+        : (p.isAnime ? RhythmPalette.evaGreen : RhythmPalette.peach);
+    final onActiveAccent = isTaskMode
+        ? (p.isAnime ? RhythmPalette.onEvaOrange : RhythmPalette.onPeriwinkle)
+        : (p.isAnime ? RhythmPalette.onEvaGreen : RhythmPalette.onPeach);
 
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.isAnime ? RhythmPalette.evaLine : p.borderSubtle,
+                  borderRadius: p.borderRadius(999),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Header Title + Delete Action
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  widget.editingNote == null
+                      ? (isTaskMode ? 'New Task' : 'New Note')
+                      : (isTaskMode ? 'Edit Task' : 'Edit Note'),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: p.onCanvas,
+                  ),
+                ),
+                if (widget.editingNote != null)
+                  IconButton(
+                    onPressed: _isSaving
+                        ? null
+                        : () async {
+                            setState(() => _isSaving = true);
+                            FocusScope.of(context).unfocus();
+                            await notifier.deleteNote(widget.editingNote!.id);
+                            if (context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      color: p.isAnime
+                          ? RhythmPalette.evaRed
+                          : RhythmPalette.coral,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Separated Mode Switcher: [ Task (Checklist + Subtasks) | Note (Field Data) ]
+            Container(
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: p.borderSubtle,
-                borderRadius: BorderRadius.circular(999),
+                color: p.surfaceInset,
+                borderRadius: p.borderRadius(14),
+                border: p.isAnime
+                    ? Border.all(color: RhythmPalette.evaLine)
+                    : null,
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                widget.editingNote == null ? 'New Task / Note' : 'Edit Task',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: p.onCanvas,
-                ),
-              ),
-              if (widget.onDelete != null)
-                IconButton(
-                  onPressed: _isSaving
-                      ? null
-                      : () async {
-                          setState(() => _isSaving = true);
-                          FocusScope.of(context).unfocus();
-                          await widget.onDelete!();
-                          if (context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: RhythmPalette.coral,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _titleController,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              hintText: 'Task or note title',
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _contentController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'Details (optional)',
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Category',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: p.textMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: widget.categories.map((cat) {
-              final isSelected = _selectedCategoryId == cat.id;
-              return InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () => setState(() => _selectedCategoryId = cat.id),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? RhythmPalette.periwinkle
-                        : p.surfaceInset,
-                    borderRadius: BorderRadius.circular(999),
-                    border: p.isAnime
-                        ? Border.all(color: p.inkOutline, width: 1.4)
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 4,
-                        backgroundColor: isSelected
-                            ? RhythmPalette.onPeriwinkle
-                            : cat.color,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        cat.name,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isSelected
-                              ? RhythmPalette.onPeriwinkle
-                              : p.onCanvas,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: p.borderRadius(10),
+                      onTap: () =>
+                          setState(() => _entryType = NoteEntryType.task),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isTaskMode ? activeAccent : Colors.transparent,
+                          borderRadius: p.borderRadius(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.check_box_rounded,
+                              size: 15,
+                              color: isTaskMode ? onActiveAccent : p.textMuted,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  p.isAnime ? 'TASK // DIRECTIVE' : 'Task',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: p.isAnime ? 'monospace' : null,
+                                    fontSize: p.isAnime ? 11.5 : 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isTaskMode
+                                        ? onActiveAccent
+                                        : p.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Deadline & Reminder',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: p.textMuted,
-                ),
-              ),
-              if (_selectedDeadline != null)
-                InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: () => setState(() {
-                    _selectedDeadline = null;
-                    _reminderOffsetMinutes = null;
-                  }),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
-                      'Clear',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: RhythmPalette.coral,
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: p.borderRadius(10),
+                      onTap: () =>
+                          setState(() => _entryType = NoteEntryType.note),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              !isTaskMode ? activeAccent : Colors.transparent,
+                          borderRadius: p.borderRadius(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.sticky_note_2_rounded,
+                              size: 15,
+                              color: !isTaskMode ? onActiveAccent : p.textMuted,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  p.isAnime ? 'NOTE // FIELD DATA' : 'Note',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: p.isAnime ? 'monospace' : null,
+                                    fontSize: p.isAnime ? 11.5 : 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: !isTaskMode
+                                        ? onActiveAccent
+                                        : p.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: p.surfaceInset,
-              borderRadius: BorderRadius.circular(16),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _DeadlineQuickChip(
-                      label: 'Today',
-                      icon: Icons.today_rounded,
-                      palette: p,
-                      onTap: () {
-                        final now = DateTime.now();
-                        setState(() {
-                          _selectedDeadline = DateTime(
-                            now.year,
-                            now.month,
-                            now.day,
-                            _selectedDeadline?.hour ?? 23,
-                            _selectedDeadline?.minute ?? 59,
-                          );
-                          _reminderOffsetMinutes ??= 15;
-                        });
-                      },
-                    ),
-                    _DeadlineQuickChip(
-                      label: 'Tomorrow',
-                      icon: Icons.wb_sunny_outlined,
-                      palette: p,
-                      onTap: () {
-                        final tmr = DateTime.now().add(const Duration(days: 1));
-                        setState(() {
-                          _selectedDeadline = DateTime(
-                            tmr.year,
-                            tmr.month,
-                            tmr.day,
-                            _selectedDeadline?.hour ?? 23,
-                            _selectedDeadline?.minute ?? 59,
-                          );
-                          _reminderOffsetMinutes ??= 15;
-                        });
-                      },
-                    ),
-                    _DeadlineQuickChip(
-                      label: _selectedDeadline != null
-                          ? (NoteModel.formatDeadline(_selectedDeadline) ??
-                              'Pick Date')
-                          : 'Pick Date',
-                      icon: Icons.event_rounded,
-                      highlighted: _selectedDeadline != null,
-                      palette: p,
-                      onTap: _pickCustomDeadline,
-                    ),
-                  ],
-                ),
-                if (_selectedDeadline != null) ...[
-                  const SizedBox(height: 10),
+            const SizedBox(height: 14),
+
+            // Title Input
+            TextField(
+              controller: _titleController,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                hintText: isTaskMode
+                    ? 'Task title (e.g. Finish Flutter MethodChannel)'
+                    : 'Note title (e.g. Offline Pomodoro widget idea)',
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Content Input (Compact details for Task vs Multi-line freeform body for Note)
+            TextField(
+              controller: _contentController,
+              minLines: isTaskMode ? 1 : 4,
+              maxLines: isTaskMode ? 2 : 8,
+              decoration: InputDecoration(
+                hintText: isTaskMode
+                    ? 'Task details (optional)'
+                    : 'Write your note, project idea, or summary...',
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Subtasks Editor (Only when in Task Mode)
+            if (isTaskMode) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
                   Text(
-                    'Notify Me',
+                    p.isAnime ? 'SUBTASKS // STEPS' : 'Subtasks',
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      fontFamily: p.isAnime ? 'monospace' : null,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: p.isAnime ? RhythmPalette.evaOrange : p.textMuted,
+                    ),
+                  ),
+                  Text(
+                    liveEditingNote != null
+                        ? '${liveEditingNote.completedSubtasksCount}/${liveEditingNote.subtasks.length}'
+                        : '${_draftSubtasks.length} added',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
                       color: p.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final opt in const [
-                        (0, 'At time'),
-                        (15, '15m before'),
-                        (60, '1h before'),
-                        (1440, '1 day before'),
-                        (null, 'None'),
-                      ])
-                        InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () =>
-                              setState(() => _reminderOffsetMinutes = opt.$1),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _reminderOffsetMinutes == opt.$1
-                                  ? p.periwinkleTint
-                                  : p.surfaceContainer,
-                              borderRadius: BorderRadius.circular(999),
-                              border: _reminderOffsetMinutes == opt.$1
-                                  ? Border.all(
-                                      color: RhythmPalette.periwinkle,
-                                      width: 1.2,
-                                    )
-                                  : null,
-                            ),
-                            child: Text(
-                              opt.$2,
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: p.surfaceInset,
+                  borderRadius: p.borderRadius(14),
+                  border: p.isAnime
+                      ? Border.all(color: RhythmPalette.evaLine)
+                      : null,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (liveEditingNote != null)
+                      for (final sub in liveEditingNote.subtasks)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              InkWell(
+                                onTap: () => notifier.toggleSubtaskCompleted(
+                                  parentTask: liveEditingNote!,
+                                  subtask: sub,
+                                ),
+                                child: Container(
+                                  width: 18,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: sub.isCompleted
+                                        ? (p.isAnime
+                                            ? RhythmPalette.evaGreen
+                                            : RhythmPalette.mint)
+                                        : Colors.transparent,
+                                    borderRadius: p.borderRadius(5),
+                                    border: sub.isCompleted
+                                        ? null
+                                        : Border.all(
+                                            color: p.isAnime
+                                                ? RhythmPalette.evaLine
+                                                : p.borderSubtle,
+                                            width: 1.6,
+                                          ),
+                                  ),
+                                  child: sub.isCompleted
+                                      ? Icon(
+                                          Icons.check_rounded,
+                                          size: 13,
+                                          color: p.isAnime
+                                              ? RhythmPalette.onEvaGreen
+                                              : RhythmPalette.onMint,
+                                        )
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  sub.title,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: sub.isCompleted
+                                        ? p.textMuted
+                                        : p.onCanvas,
+                                    decoration: sub.isCompleted
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => notifier.deleteSubtask(
+                                  noteId: liveEditingNote!.id,
+                                  subtaskId: sub.id,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: p.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                    else
+                      for (int i = 0; i < _draftSubtasks.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  borderRadius: p.borderRadius(4),
+                                  border: Border.all(
+                                    color: p.isAnime
+                                        ? RhythmPalette.evaOrange
+                                        : p.borderSubtle,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _draftSubtasks[i],
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: p.onCanvas,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => setState(
+                                  () => _draftSubtasks.removeAt(i),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: p.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 36,
+                            child: TextField(
+                              controller: _newSubtaskController,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) =>
+                                  _addSubtaskInSheet(liveEditingNote),
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: _reminderOffsetMinutes == opt.$1
-                                    ? p.onPeriwinkleTint
-                                    : p.textMuted,
+                                fontSize: 13.5,
+                                color: p.onCanvas,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Add a subtask step...',
+                                hintStyle: TextStyle(
+                                  fontSize: 13,
+                                  color: p.textMuted,
+                                ),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                filled: true,
+                                fillColor: p.surfaceContainer,
+                                border: OutlineInputBorder(
+                                  borderRadius: p.borderRadius(8),
+                                  borderSide: BorderSide(
+                                    color: p.isAnime
+                                        ? RhythmPalette.evaLine
+                                        : p.borderSubtle,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _isPinned,
-            onChanged: (val) => setState(() => _isPinned = val),
-            title: const Text('Pin to Blocker Pop-up'),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _isSaving
-                  ? null
-                  : () async {
-                      final title = _titleController.text.trim();
-                      if (title.isEmpty) return;
-                      setState(() => _isSaving = true);
-                      FocusScope.of(context).unfocus();
-                      await widget.onSave(
-                        categoryId: _selectedCategoryId,
-                        title: title,
-                        content: _contentController.text,
-                        isPinnedToPopup: _isPinned,
-                        dueAt: _selectedDeadline?.millisecondsSinceEpoch,
-                        reminderOffsetMinutes: _selectedDeadline != null
-                            ? _reminderOffsetMinutes
-                            : null,
-                      );
-                      if (context.mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-              child: Text(
-                widget.editingNote == null ? 'Save Task' : 'Update Task',
+                        const SizedBox(width: 8),
+                        InkWell(
+                          borderRadius: p.borderRadius(8),
+                          onTap: () => _addSubtaskInSheet(liveEditingNote),
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: p.isAnime
+                                  ? RhythmPalette.evaOrangeTint
+                                  : p.periwinkleTint,
+                              borderRadius: p.borderRadius(8),
+                              border: p.isAnime
+                                  ? Border.all(color: RhythmPalette.evaOrange)
+                                  : null,
+                            ),
+                            alignment: Alignment.center,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  size: 15,
+                                  color: p.isAnime
+                                      ? RhythmPalette.onEvaOrangeTint
+                                      : p.onPeriwinkleTint,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  'Add',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.isAnime
+                                        ? RhythmPalette.onEvaOrangeTint
+                                        : p.onPeriwinkleTint,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+
+            // Category Selector
+            Text(
+              p.isAnime ? 'CATEGORY' : 'Category',
+              style: TextStyle(
+                fontFamily: p.isAnime ? 'monospace' : null,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: p.textMuted,
               ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: widget.categories.map((cat) {
+                final isSelected = _selectedCategoryId == cat.id;
+                return InkWell(
+                  borderRadius: p.borderRadius(999),
+                  onTap: () => setState(() => _selectedCategoryId = cat.id),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected ? activeAccent : p.surfaceInset,
+                      borderRadius: p.borderRadius(999),
+                      border: p.isAnime
+                          ? Border.all(
+                              color: isSelected
+                                  ? activeAccent
+                                  : RhythmPalette.evaLine,
+                            )
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: isSelected ? onActiveAccent : cat.color,
+                            shape: p.isAnime
+                                ? BoxShape.rectangle
+                                : BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          cat.name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected ? onActiveAccent : p.onCanvas,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+
+            // Deadline & Reminder (Task Mode only)
+            if (isTaskMode) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    p.isAnime ? 'DEADLINE & REMINDER' : 'Deadline & Reminder',
+                    style: TextStyle(
+                      fontFamily: p.isAnime ? 'monospace' : null,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: p.textMuted,
+                    ),
+                  ),
+                  if (_selectedDeadline != null)
+                    InkWell(
+                      borderRadius: p.borderRadius(999),
+                      onTap: () => setState(() {
+                        _selectedDeadline = null;
+                        _reminderOffsetMinutes = null;
+                      }),
+                      child: const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        child: Text(
+                          'Clear',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: RhythmPalette.coral,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: p.surfaceInset,
+                  borderRadius: p.borderRadius(16),
+                  border: p.isAnime
+                      ? Border.all(color: RhythmPalette.evaLine)
+                      : null,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _DeadlineQuickChip(
+                          label: 'Today',
+                          icon: Icons.today_rounded,
+                          palette: p,
+                          onTap: () {
+                            final now = DateTime.now();
+                            setState(() {
+                              _selectedDeadline = DateTime(
+                                now.year,
+                                now.month,
+                                now.day,
+                                _selectedDeadline?.hour ?? 23,
+                                _selectedDeadline?.minute ?? 59,
+                              );
+                              _reminderOffsetMinutes ??= 15;
+                            });
+                          },
+                        ),
+                        _DeadlineQuickChip(
+                          label: 'Tomorrow',
+                          icon: Icons.wb_sunny_outlined,
+                          palette: p,
+                          onTap: () {
+                            final tmr =
+                                DateTime.now().add(const Duration(days: 1));
+                            setState(() {
+                              _selectedDeadline = DateTime(
+                                tmr.year,
+                                tmr.month,
+                                tmr.day,
+                                _selectedDeadline?.hour ?? 23,
+                                _selectedDeadline?.minute ?? 59,
+                              );
+                              _reminderOffsetMinutes ??= 15;
+                            });
+                          },
+                        ),
+                        _DeadlineQuickChip(
+                          label: _selectedDeadline != null
+                              ? (NoteModel.formatDeadline(_selectedDeadline) ??
+                                  'Pick Date')
+                              : 'Pick Date',
+                          icon: Icons.event_rounded,
+                          highlighted: _selectedDeadline != null,
+                          palette: p,
+                          onTap: _pickCustomDeadline,
+                        ),
+                      ],
+                    ),
+                    if (_selectedDeadline != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Notify Me',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: p.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final opt in const [
+                            (0, 'At time'),
+                            (15, '15m before'),
+                            (60, '1h before'),
+                            (1440, '1 day before'),
+                            (null, 'None'),
+                          ])
+                            InkWell(
+                              borderRadius: p.borderRadius(999),
+                              onTap: () => setState(
+                                () => _reminderOffsetMinutes = opt.$1,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _reminderOffsetMinutes == opt.$1
+                                      ? (p.isAnime
+                                          ? RhythmPalette.evaOrangeTint
+                                          : p.periwinkleTint)
+                                      : p.surfaceContainer,
+                                  borderRadius: p.borderRadius(999),
+                                  border: Border.all(
+                                    color: _reminderOffsetMinutes == opt.$1
+                                        ? (p.isAnime
+                                            ? RhythmPalette.evaOrange
+                                            : RhythmPalette.periwinkle)
+                                        : (p.isAnime
+                                            ? RhythmPalette.evaLine
+                                            : Colors.transparent),
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Text(
+                                  opt.$2,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: _reminderOffsetMinutes == opt.$1
+                                        ? (p.isAnime
+                                            ? RhythmPalette.onEvaOrangeTint
+                                            : p.onPeriwinkleTint)
+                                        : p.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Pin Toggle Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isTaskMode
+                            ? 'Pin to Blocker Pop-up'
+                            : 'Pin Note to Top',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: p.onCanvas,
+                        ),
+                      ),
+                      Text(
+                        isTaskMode
+                            ? 'Shows on Dashboard & social media blocker overlay'
+                            : 'Keeps this note pinned at the top of Notes',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: p.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                EvaAdaptiveSwitch(
+                  value: _isPinned,
+                  palette: p,
+                  activeEvaColor: activeAccent,
+                  onChanged: (val) => setState(() => _isPinned = val),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Save Button
+            SizedBox(
+              width: double.infinity,
+              child: p.isAnime
+                  ? EvaChamferButton(
+                      label: widget.editingNote == null
+                          ? (isTaskMode ? 'SAVE TASK' : 'SAVE NOTE')
+                          : (isTaskMode ? 'UPDATE TASK' : 'UPDATE NOTE'),
+                      fillColor: activeAccent,
+                      textColor: onActiveAccent,
+                      borderColor: isTaskMode
+                          ? RhythmPalette.onEvaOrangeTint
+                          : RhythmPalette.onEvaGreenTint,
+                      expanded: true,
+                      onTap: _isSaving ? null : () => _handleSave(notifier),
+                    )
+                  : FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: activeAccent,
+                        foregroundColor: onActiveAccent,
+                      ),
+                      onPressed:
+                          _isSaving ? null : () => _handleSave(notifier),
+                      child: Text(
+                        widget.editingNote == null
+                            ? (isTaskMode ? 'Save Task' : 'Save Note')
+                            : (isTaskMode ? 'Update Task' : 'Update Note'),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  Future<void> _handleSave(NotesNotifier notifier) async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) return;
+
+    // Jika user mengetik teks subtask di kolom input namun belum menekan "Add", ikut simpan otomatis
+    final pendingSub = _newSubtaskController.text.trim();
+    final isTaskMode = _entryType == NoteEntryType.task;
+
+    setState(() => _isSaving = true);
+    FocusScope.of(context).unfocus();
+
+    if (widget.editingNote == null) {
+      final subtasksToCreate = <String>[
+        ..._draftSubtasks,
+        if (isTaskMode && pendingSub.isNotEmpty) pendingSub,
+      ];
+      await notifier.addNote(
+        categoryId: _selectedCategoryId,
+        entryType: _entryType,
+        title: title,
+        content: _contentController.text,
+        isPinnedToPopup: _isPinned,
+        dueAt: isTaskMode ? _selectedDeadline?.millisecondsSinceEpoch : null,
+        reminderOffsetMinutes: (isTaskMode && _selectedDeadline != null)
+            ? _reminderOffsetMinutes
+            : null,
+        initialSubtasks: subtasksToCreate,
+      );
+    } else {
+      if (isTaskMode && pendingSub.isNotEmpty) {
+        await notifier.addSubtask(
+          noteId: widget.editingNote!.id,
+          title: pendingSub,
+        );
+      }
+      await notifier.updateNote(
+        id: widget.editingNote!.id,
+        categoryId: _selectedCategoryId,
+        entryType: _entryType,
+        title: title,
+        content: _contentController.text,
+        isPinnedToPopup: _isPinned,
+        dueAt: isTaskMode ? _selectedDeadline?.millisecondsSinceEpoch : null,
+        reminderOffsetMinutes: (isTaskMode && _selectedDeadline != null)
+            ? _reminderOffsetMinutes
+            : null,
+      );
+    }
+
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _pickCustomDeadline() async {
@@ -1691,23 +3233,28 @@ class _DeadlineBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color bg;
     final Color fg;
+    final Color evaBorder;
     final IconData icon;
 
     if (isCompleted) {
       bg = palette.surfaceInset;
       fg = palette.textMuted;
+      evaBorder = RhythmPalette.evaLine;
       icon = Icons.event_available_rounded;
     } else if (isOverdue) {
       bg = palette.coralTint;
       fg = palette.onCoralTint;
+      evaBorder = RhythmPalette.evaRed;
       icon = Icons.warning_amber_rounded;
     } else if (isDueToday) {
       bg = palette.peachTint;
       fg = palette.onPeachTint;
+      evaBorder = RhythmPalette.evaOrange;
       icon = Icons.schedule_rounded;
     } else {
       bg = palette.periwinkleTint;
       fg = palette.onPeriwinkleTint;
+      evaBorder = RhythmPalette.evaOrange;
       icon = Icons.event_rounded;
     }
 
@@ -1715,7 +3262,8 @@ class _DeadlineBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: palette.borderRadius(999),
+        border: palette.isAnime ? Border.all(color: evaBorder) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1755,15 +3303,19 @@ class _DeadlineQuickChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: palette.borderRadius(999),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: highlighted ? palette.peachTint : palette.surfaceInset,
-          borderRadius: BorderRadius.circular(999),
+          color: highlighted ? palette.peachTint : palette.surfaceContainer,
+          borderRadius: palette.borderRadius(999),
           border: palette.isAnime
-              ? Border.all(color: palette.inkOutline, width: 1.4)
+              ? Border.all(
+                  color: highlighted
+                      ? RhythmPalette.evaOrange
+                      : RhythmPalette.evaLine,
+                )
               : null,
         ),
         child: Row(
@@ -1797,6 +3349,7 @@ class _CategoryFilterPill extends StatelessWidget {
     required this.isSelected,
     required this.tintBg,
     required this.tintFg,
+    required this.evaBorder,
     required this.palette,
     required this.onTap,
   });
@@ -1805,23 +3358,39 @@ class _CategoryFilterPill extends StatelessWidget {
   final bool isSelected;
   final Color tintBg;
   final Color tintFg;
+  final Color evaBorder;
   final RhythmPalette palette;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isEva = palette.isAnime;
+    final bg = isSelected
+        ? (isEva ? RhythmPalette.evaOrange : RhythmPalette.periwinkle)
+        : tintBg;
+    final fg = isSelected
+        ? (isEva ? RhythmPalette.onEvaOrange : RhythmPalette.onPeriwinkle)
+        : tintFg;
+
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: palette.borderRadius(999),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: isEva ? 14 : 16,
+            vertical: isEva ? 4 : 8,
+          ),
           decoration: BoxDecoration(
-            color: isSelected ? RhythmPalette.periwinkle : tintBg,
-            borderRadius: BorderRadius.circular(999),
-            border: palette.isAnime
-                ? Border.all(color: palette.inkOutline, width: 1.4)
+            color: bg,
+            borderRadius: palette.borderRadius(999),
+            border: isEva
+                ? Border.all(
+                    color: isSelected
+                        ? RhythmPalette.onEvaOrangeTint
+                        : evaBorder,
+                  )
                 : null,
           ),
           alignment: Alignment.center,
@@ -1830,7 +3399,7 @@ class _CategoryFilterPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: isSelected ? RhythmPalette.onPeriwinkle : tintFg,
+              color: fg,
             ),
           ),
         ),

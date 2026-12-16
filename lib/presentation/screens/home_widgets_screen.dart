@@ -23,7 +23,7 @@ class HomeWidgetsScreen extends ConsumerWidget {
     final pomodoro = ref.watch(pomodoroProvider);
 
     final pinnedTasks = (notesState?.notes ?? const [])
-        .where((n) => !n.isCompleted && n.isPinnedToPopup)
+        .where((n) => n.isTask && !n.isCompleted && n.isPinnedToPopup)
         .take(3)
         .toList(growable: false);
     final blockerOn = blocker?.isBlockerActive ?? false;

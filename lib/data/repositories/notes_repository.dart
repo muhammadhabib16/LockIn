@@ -61,7 +61,8 @@ class NotesRepository {
         .millisecondsSinceEpoch;
     final deleted = await db.delete(
       'notes',
-      where: 'is_completed = 1 AND completed_at IS NOT NULL AND completed_at <= ?',
+      where:
+          "entry_type = 'task' AND is_completed = 1 AND completed_at IS NOT NULL AND completed_at <= ?",
       whereArgs: [cutoffMs],
     );
     if (deleted > 0) {
@@ -80,28 +81,68 @@ class NotesRepository {
       orderBy:
           'is_completed ASC, is_pinned_to_popup DESC, CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC, due_at ASC, completed_at DESC, created_at DESC',
     );
-    return rows.map(NoteModel.fromMap).toList(growable: false);
+
+    final subtaskRows = await db.query(
+      'task_subtasks',
+      orderBy: 'sort_order ASC, id ASC',
+    );
+    final subtasksByNoteId = <int, List<SubtaskModel>>{};
+    for (final sRow in subtaskRows) {
+      final subtask = SubtaskModel.fromMap(sRow);
+      (subtasksByNoteId[subtask.noteId] ??= <SubtaskModel>[]).add(subtask);
+    }
+
+    return rows.map((row) {
+      final id = row['id'] as int;
+      return NoteModel.fromMap(
+        row,
+        subtasks: subtasksByNoteId[id] ?? const [],
+      );
+    }).toList(growable: false);
   }
 
   Future<int> addNote({
     required int categoryId,
     required String title,
+    NoteEntryType entryType = NoteEntryType.task,
     String content = '',
     bool isPinnedToPopup = false,
     int? dueAt,
     int? reminderOffsetMinutes,
+    List<String> initialSubtasks = const [],
   }) async {
     final db = await _dbHelper.database;
+    final isTask = entryType == NoteEntryType.task;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
     final id = await db.insert('notes', {
       'category_id': categoryId,
+      'entry_type': entryType.dbValue,
       'title': title.trim(),
       'content': content.trim(),
       'is_completed': 0,
       'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
-      'due_at': dueAt,
-      'reminder_offset_minutes': dueAt != null ? reminderOffsetMinutes : null,
-      'created_at': DateTime.now().millisecondsSinceEpoch,
+      'due_at': isTask ? dueAt : null,
+      'reminder_offset_minutes':
+          (isTask && dueAt != null) ? reminderOffsetMinutes : null,
+      'created_at': nowMs,
     });
+
+    if (isTask && initialSubtasks.isNotEmpty) {
+      var order = 0;
+      for (final raw in initialSubtasks) {
+        final clean = raw.trim();
+        if (clean.isEmpty) continue;
+        await db.insert('task_subtasks', {
+          'note_id': id,
+          'title': clean,
+          'is_completed': 0,
+          'sort_order': order++,
+          'created_at': nowMs,
+        });
+      }
+    }
+
     await syncPinnedTasksToPrefs();
     return id;
   }
@@ -112,23 +153,36 @@ class NotesRepository {
     required String title,
     required String content,
     required bool isPinnedToPopup,
+    NoteEntryType entryType = NoteEntryType.task,
     int? dueAt,
     int? reminderOffsetMinutes,
   }) async {
     final db = await _dbHelper.database;
+    final isTask = entryType == NoteEntryType.task;
+    final payload = <String, Object?>{
+      'category_id': categoryId,
+      'entry_type': entryType.dbValue,
+      'title': title.trim(),
+      'content': content.trim(),
+      'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
+      'due_at': isTask ? dueAt : null,
+      'reminder_offset_minutes':
+          (isTask && dueAt != null) ? reminderOffsetMinutes : null,
+    };
+    if (!isTask) {
+      payload['is_completed'] = 0;
+      payload['completed_at'] = null;
+    }
+
     await db.update(
       'notes',
-      {
-        'category_id': categoryId,
-        'title': title.trim(),
-        'content': content.trim(),
-        'is_pinned_to_popup': isPinnedToPopup ? 1 : 0,
-        'due_at': dueAt,
-        'reminder_offset_minutes': dueAt != null ? reminderOffsetMinutes : null,
-      },
+      payload,
       where: 'id = ?',
       whereArgs: [id],
     );
+    if (!isTask) {
+      await db.delete('task_subtasks', where: 'note_id = ?', whereArgs: [id]);
+    }
     await syncPinnedTasksToPrefs();
   }
 
@@ -143,11 +197,14 @@ class NotesRepository {
     if (categoryId != null) {
       await db.delete(
         'notes',
-        where: 'is_completed = 1 AND category_id = ?',
+        where: "entry_type = 'task' AND is_completed = 1 AND category_id = ?",
         whereArgs: [categoryId],
       );
     } else {
-      await db.delete('notes', where: 'is_completed = 1');
+      await db.delete(
+        'notes',
+        where: "entry_type = 'task' AND is_completed = 1",
+      );
     }
     await syncPinnedTasksToPrefs();
   }
@@ -155,6 +212,7 @@ class NotesRepository {
   Future<void> setNoteCompleted({
     required int id,
     required bool isCompleted,
+    bool cascadeSubtasks = true,
   }) async {
     final db = await _dbHelper.database;
     await db.update(
@@ -167,6 +225,14 @@ class NotesRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+    if (cascadeSubtasks && isCompleted) {
+      await db.update(
+        'task_subtasks',
+        {'is_completed': 1},
+        where: 'note_id = ?',
+        whereArgs: [id],
+      );
+    }
     await _recordTaskCompletionDelta(isCompleted ? 1 : -1);
     await syncPinnedTasksToPrefs();
   }
@@ -185,27 +251,187 @@ class NotesRepository {
     await syncPinnedTasksToPrefs();
   }
 
-  /// Menyinkronkan maksimal 3 tugas aktif yang di-pin ke SharedPreferences
+  Future<int> addSubtask({
+    required int noteId,
+    required String title,
+  }) async {
+    final clean = title.trim();
+    if (clean.isEmpty) return 0;
+    final db = await _dbHelper.database;
+
+    final maxRows = await db.rawQuery(
+      'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM task_subtasks WHERE note_id = ?',
+      [noteId],
+    );
+    final nextOrder = (maxRows.first['next_order'] as int?) ?? 0;
+
+    final id = await db.insert('task_subtasks', {
+      'note_id': noteId,
+      'title': clean,
+      'is_completed': 0,
+      'sort_order': nextOrder,
+      'created_at': DateTime.now().millisecondsSinceEpoch,
+    });
+
+    // Jika tugas induk sebelumnya selesai, subtask aktif baru mengembalikannya ke aktif
+    final parentRows = await db.query(
+      'notes',
+      columns: ['is_completed'],
+      where: 'id = ?',
+      whereArgs: [noteId],
+      limit: 1,
+    );
+    if (parentRows.isNotEmpty &&
+        ((parentRows.first['is_completed'] as int?) ?? 0) == 1) {
+      await setNoteCompleted(
+        id: noteId,
+        isCompleted: false,
+        cascadeSubtasks: false,
+      );
+    } else {
+      await syncPinnedTasksToPrefs();
+    }
+    return id;
+  }
+
+  Future<void> updateSubtaskTitle({
+    required int subtaskId,
+    required String title,
+  }) async {
+    final clean = title.trim();
+    if (clean.isEmpty) return;
+    final db = await _dbHelper.database;
+    await db.update(
+      'task_subtasks',
+      {'title': clean},
+      where: 'id = ?',
+      whereArgs: [subtaskId],
+    );
+  }
+
+  /// Mengembalikan `true` jika tugas induk otomatis menjadi selesai,
+  /// `false` jika tugas induk otomatis kembali aktif, atau `null` jika tetap.
+  Future<bool?> toggleSubtaskCompleted({
+    required int noteId,
+    required int subtaskId,
+    required bool isCompleted,
+  }) async {
+    final db = await _dbHelper.database;
+    await db.update(
+      'task_subtasks',
+      {'is_completed': isCompleted ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [subtaskId],
+    );
+
+    final subRows = await db.query(
+      'task_subtasks',
+      columns: ['is_completed'],
+      where: 'note_id = ?',
+      whereArgs: [noteId],
+    );
+    final parentRows = await db.query(
+      'notes',
+      columns: ['is_completed'],
+      where: 'id = ?',
+      whereArgs: [noteId],
+      limit: 1,
+    );
+
+    if (subRows.isEmpty || parentRows.isEmpty) {
+      await syncPinnedTasksToPrefs();
+      return null;
+    }
+
+    final allDone =
+        subRows.every((r) => ((r['is_completed'] as int?) ?? 0) == 1);
+    final parentDone =
+        ((parentRows.first['is_completed'] as int?) ?? 0) == 1;
+
+    if (allDone && !parentDone) {
+      await setNoteCompleted(
+        id: noteId,
+        isCompleted: true,
+        cascadeSubtasks: false,
+      );
+      return true;
+    }
+    if (!allDone && parentDone) {
+      await setNoteCompleted(
+        id: noteId,
+        isCompleted: false,
+        cascadeSubtasks: false,
+      );
+      return false;
+    }
+
+    await syncPinnedTasksToPrefs();
+    return null;
+  }
+
+  Future<void> deleteSubtask({
+    required int noteId,
+    required int subtaskId,
+  }) async {
+    final db = await _dbHelper.database;
+    await db.delete(
+      'task_subtasks',
+      where: 'id = ? AND note_id = ?',
+      whereArgs: [subtaskId, noteId],
+    );
+    await syncPinnedTasksToPrefs();
+  }
+
+  /// Menyinkronkan maksimal 3 tugas aktif (`entry_type = 'task'`) yang di-pin ke SharedPreferences
   /// agar OverlayManager.kt dapat langsung membacanya tanpa membuka SQLite.
   Future<void> syncPinnedTasksToPrefs() async {
     final db = await _dbHelper.database;
     final rows = await db.query(
       'notes',
-      columns: ['title', 'due_at'],
-      where: 'is_pinned_to_popup = 1 AND is_completed = 0',
+      columns: ['id', 'title', 'due_at'],
+      where:
+          "entry_type = 'task' AND is_pinned_to_popup = 1 AND is_completed = 0",
       orderBy:
           'CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC, due_at ASC, created_at DESC',
       limit: 3,
     );
-    final titles = rows.map((row) {
+
+    final titles = <String>[];
+    for (final row in rows) {
+      final id = row['id'] as int?;
       final title = (row['title'] as String?) ?? '';
+      if (title.isEmpty) continue;
+
+      var progressSuffix = '';
+      if (id != null) {
+        final subRows = await db.query(
+          'task_subtasks',
+          columns: ['is_completed'],
+          where: 'note_id = ?',
+          whereArgs: [id],
+        );
+        if (subRows.isNotEmpty) {
+          final done = subRows
+              .where((r) => ((r['is_completed'] as int?) ?? 0) == 1)
+              .length;
+          progressSuffix = ' [$done/${subRows.length}]';
+        }
+      }
+
       final dueAt = row['due_at'] as int?;
-      if (dueAt == null) return title;
-      final dueLabel = NoteModel.formatDeadline(
-        DateTime.fromMillisecondsSinceEpoch(dueAt),
-      );
-      return dueLabel != null ? '$title ($dueLabel)' : title;
-    }).where((title) => title.isNotEmpty).toList(growable: false);
+      if (dueAt == null) {
+        titles.add('$title$progressSuffix');
+      } else {
+        final dueLabel = NoteModel.formatDeadline(
+          DateTime.fromMillisecondsSinceEpoch(dueAt),
+        );
+        titles.add(
+          dueLabel != null
+              ? '$title$progressSuffix ($dueLabel)'
+              : '$title$progressSuffix',
+        );
+      }
+    }
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(pinnedTasksPrefsKey, jsonEncode(titles));
