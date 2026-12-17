@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -5,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
-class CircularTimer extends StatelessWidget {
+class CircularTimer extends StatefulWidget {
   const CircularTimer({
     super.key,
     required this.progress,
@@ -13,6 +14,9 @@ class CircularTimer extends StatelessWidget {
     required this.isRunning,
     required this.palette,
     required this.onAdjustMinutes,
+    this.endTimeMs = 0,
+    this.remainingMillis = 0,
+    this.totalPhaseMillis = 25 * 60 * 1000,
     this.onTapTime,
     this.size = 244,
   });
@@ -22,167 +26,277 @@ class CircularTimer extends StatelessWidget {
   final bool isRunning;
   final RhythmPalette palette;
   final ValueChanged<int> onAdjustMinutes;
+  final int endTimeMs;
+  final int remainingMillis;
+  final int totalPhaseMillis;
   final VoidCallback? onTapTime;
   final double size;
 
   @override
+  State<CircularTimer> createState() => _CircularTimerState();
+}
+
+class _CircularTimerState extends State<CircularTimer> {
+  Timer? _subsecondTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSubsecondTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant CircularTimer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isRunning != widget.isRunning ||
+        oldWidget.endTimeMs != widget.endTimeMs) {
+      _syncSubsecondTimer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _subsecondTimer?.cancel();
+    _subsecondTimer = null;
+    super.dispose();
+  }
+
+  void _syncSubsecondTimer() {
+    if (widget.isRunning && widget.endTimeMs > 0) {
+      _subsecondTimer ??= Timer.periodic(
+        const Duration(milliseconds: 33),
+        (_) {
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      );
+    } else {
+      _subsecondTimer?.cancel();
+      _subsecondTimer = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final palette = widget.palette;
     final isEva = palette.isAnime;
-    final effectiveSize = isEva ? 224.0 : size;
+    final idleSize = isEva ? 224.0 : widget.size;
+    final activeSize = isEva ? 264.0 : (widget.size + 32.0);
+    final targetScaleT = widget.isRunning ? 1.0 : 0.0;
 
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Blurred Ambient Glow behind ring (Casual mode)
-        if (!isEva)
-          ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-            child: Container(
-              width: effectiveSize * 0.78,
-              height: effectiveSize * 0.78,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: RhythmPalette.periwinkle.withValues(alpha: 0.12),
-              ),
-            ),
-          ),
+    final int liveRemMs;
+    if (widget.isRunning && widget.endTimeMs > 0) {
+      liveRemMs = (widget.endTimeMs - DateTime.now().millisecondsSinceEpoch)
+          .clamp(0, math.max(1, widget.totalPhaseMillis));
+    } else {
+      liveRemMs = widget.remainingMillis.clamp(0, 999999 * 1000);
+    }
 
-        SizedBox(
-          width: effectiveSize,
-          height: effectiveSize,
-          child: CustomPaint(
-            painter: _ChronographRingPainter(
-              progress: progress,
-              isEva: isEva,
-              trackColor:
-                  isEva ? const Color(0xFF211710) : palette.surfaceInset,
-              tickColor: isEva
-                  ? RhythmPalette.evaOrange.withValues(alpha: 0.65)
-                  : palette.borderSubtle,
-              startColor:
-                  isEva ? RhythmPalette.evaOrange : RhythmPalette.mint,
-              endColor: isEva
-                  ? RhythmPalette.onEvaOrangeTint
-                  : RhythmPalette.periwinkle,
-            ),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Top Status Label inside dial
-                  if (isEva)
-                    const EvaParallelogramBox(
-                      skew: 5.5,
-                      fillColor: RhythmPalette.evaRedTint,
-                      borderColor: RhythmPalette.evaRed,
-                      borderWidth: 1.2,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        'INTERNAL / 内部電源',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                          color: RhythmPalette.onEvaRedTint,
-                        ),
-                      ),
-                    )
-                  else
-                    Text(
-                      isRunning ? 'LOCKED IN' : 'READY',
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
-                        color: RhythmPalette.mint,
-                      ),
-                    ),
-                  const SizedBox(height: 4),
+    final totalSecs = liveRemMs ~/ 1000;
+    final minsStr = (totalSecs ~/ 60).toString().padLeft(2, '0');
+    final secsStr = (totalSecs % 60).toString().padLeft(2, '0');
+    final centisStr = ((liveRemMs % 1000) ~/ 10).toString().padLeft(2, '0');
 
-                  // Center Countdown Display (tap to customize durations)
-                  InkWell(
-                    borderRadius: palette.borderRadius(12),
-                    onTap: onTapTime,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            timeText,
-                            style: TextStyle(
-                              fontSize: 44,
-                              height: 48 / 44,
-                              letterSpacing: -1,
-                              fontWeight: FontWeight.w700,
-                              color: isEva
-                                  ? RhythmPalette.evaOrange
-                                  : palette.onCanvas,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              shadows: isEva
-                                  ? const [
-                                      Shadow(
-                                        color: Color(0x55FF6A00),
-                                        blurRadius: 6,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                          ),
-                          if (isEva)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 2),
-                              child: Text(
-                                '.00',
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: RhythmPalette.onEvaOrangeTint,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+    final displayTime = (widget.isRunning && widget.endTimeMs > 0) ||
+            widget.remainingMillis > 0
+        ? '$minsStr:$secsStr'
+        : widget.timeText;
+
+    final liveProgress = widget.isRunning &&
+            widget.endTimeMs > 0 &&
+            widget.totalPhaseMillis > 0
+        ? ((widget.totalPhaseMillis - liveRemMs) / widget.totalPhaseMillis)
+            .clamp(0.0, 1.0)
+        : widget.progress;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: targetScaleT),
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final effectiveSize = lerpDouble(idleSize, activeSize, t)!;
+        final timeFontSize = lerpDouble(44.0, 52.0, t)!;
+        final centisFontSize = lerpDouble(13.0, 15.0, t)!;
+        final ringStroke = lerpDouble(12.0, 14.0, t)!;
+
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            // Ambient Glow behind ring (enhanced when running)
+            if (!isEva)
+              ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+                child: Container(
+                  width: effectiveSize * 0.80,
+                  height: effectiveSize * 0.80,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: RhythmPalette.periwinkle
+                        .withValues(alpha: lerpDouble(0.12, 0.20, t)!),
                   ),
-                  const SizedBox(height: 8),
+                ),
+              )
+            else if (t > 0.05)
+              ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                child: Container(
+                  width: effectiveSize * 0.72,
+                  height: effectiveSize * 0.72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: RhythmPalette.evaOrange
+                        .withValues(alpha: 0.11 * t),
+                  ),
+                ),
+              ),
 
-                  // Quick -5m / +5m Adjust Buttons inside dial
-                  Row(
+            SizedBox(
+              width: effectiveSize,
+              height: effectiveSize,
+              child: CustomPaint(
+                painter: _ChronographRingPainter(
+                  progress: liveProgress,
+                  isEva: isEva,
+                  strokeWidth: ringStroke,
+                  trackColor:
+                      isEva ? const Color(0xFF211710) : palette.surfaceInset,
+                  tickColor: isEva
+                      ? RhythmPalette.evaOrange
+                          .withValues(alpha: lerpDouble(0.65, 0.88, t)!)
+                      : palette.borderSubtle,
+                  startColor:
+                      isEva ? RhythmPalette.evaOrange : RhythmPalette.mint,
+                  endColor: isEva
+                      ? RhythmPalette.onEvaOrangeTint
+                      : RhythmPalette.periwinkle,
+                ),
+                child: Center(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _QuickAdjustChip(
-                        label: '-5m',
-                        palette: palette,
-                        onTap: () => onAdjustMinutes(-5),
+                      // Top Status Label inside dial
+                      if (isEva)
+                        EvaParallelogramBox(
+                          skew: 5.5,
+                          fillColor: RhythmPalette.evaRedTint,
+                          borderColor: RhythmPalette.evaRed,
+                          borderWidth: 1.2,
+                          glow: widget.isRunning,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            widget.isRunning
+                                ? 'ACTIVE // 内部電源'
+                                : 'INTERNAL / 内部電源',
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0,
+                              color: RhythmPalette.onEvaRedTint,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          widget.isRunning ? 'LOCKED IN' : 'READY',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1.2,
+                            color: RhythmPalette.mint,
+                          ),
+                        ),
+                      SizedBox(height: lerpDouble(4, 6, t)!),
+
+                      // Center Countdown Display (tap to customize durations)
+                      InkWell(
+                        borderRadius: palette.borderRadius(12),
+                        onTap: widget.onTapTime,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                displayTime,
+                                style: TextStyle(
+                                  fontSize: timeFontSize,
+                                  height: 1.08,
+                                  letterSpacing: -1,
+                                  fontWeight: FontWeight.w700,
+                                  color: isEva
+                                      ? RhythmPalette.evaOrange
+                                      : palette.onCanvas,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  shadows: isEva
+                                      ? [
+                                          Shadow(
+                                            color: Color(0x66FF6A00),
+                                            blurRadius: lerpDouble(6, 12, t)!,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                              ),
+                              if (isEva)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2),
+                                  child: Text(
+                                    '.$centisStr',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: centisFontSize,
+                                      fontWeight: FontWeight.w700,
+                                      color: RhythmPalette.onEvaOrangeTint,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _QuickAdjustChip(
-                        label: '+5m',
-                        palette: palette,
-                        onTap: () => onAdjustMinutes(5),
+                      SizedBox(height: lerpDouble(8, 10, t)!),
+
+                      // Quick -5m / +5m Adjust Buttons inside dial
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _QuickAdjustChip(
+                            label: '-5m',
+                            palette: palette,
+                            onTap: () => widget.onAdjustMinutes(-5),
+                          ),
+                          const SizedBox(width: 8),
+                          _QuickAdjustChip(
+                            label: '+5m',
+                            palette: palette,
+                            onTap: () => widget.onAdjustMinutes(5),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -248,6 +362,7 @@ class _ChronographRingPainter extends CustomPainter {
   _ChronographRingPainter({
     required this.progress,
     required this.isEva,
+    this.strokeWidth = 12.0,
     required this.trackColor,
     required this.tickColor,
     required this.startColor,
@@ -256,6 +371,7 @@ class _ChronographRingPainter extends CustomPainter {
 
   final double progress;
   final bool isEva;
+  final double strokeWidth;
   final Color trackColor;
   final Color tickColor;
   final Color startColor;
@@ -265,7 +381,6 @@ class _ChronographRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final outerRadius = (size.shortestSide / 2) - 3.0;
-    const strokeWidth = 12.0;
     final mainRadius = outerRadius - 14.0;
     final rect = Rect.fromCircle(center: center, radius: mainRadius);
 
@@ -321,6 +436,7 @@ class _ChronographRingPainter extends CustomPainter {
   bool shouldRepaint(covariant _ChronographRingPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.isEva != isEva ||
+        oldDelegate.strokeWidth != strokeWidth ||
         oldDelegate.trackColor != trackColor;
   }
 }

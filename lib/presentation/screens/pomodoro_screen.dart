@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
+import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
@@ -149,11 +150,15 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
     final streakSummary = ref.watch(streakProvider).value;
     final perms = ref.watch(permissionControllerProvider).value;
     final permController = ref.read(permissionControllerProvider.notifier);
+    final blockerConfig = ref.watch(blockerControllerProvider).value;
+    final blockedAppCount = blockerConfig?.blockedPackages.length ?? 0;
 
     final todayFocusMins = streakSummary?.todayStat.totalFocusMinutes ?? 0;
     final cycleInSet = (pomodoro.completedCycles % 4) + 1;
-    final needsAlarmOrNotif =
-        perms != null && (!perms.hasExactAlarm || !perms.hasNotification);
+    final isFocusedRun = pomodoro.isRunning;
+    final needsAlarmOrNotif = !isFocusedRun &&
+        perms != null &&
+        (!perms.hasExactAlarm || !perms.hasNotification);
 
     return SafeArea(
       bottom: false,
@@ -169,48 +174,90 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Top Mode Selector + Side-by-Side Status & Linked Task Chips
+                  // Top Mode Selector (melipat halus saat timer aktif agar fokus penuh ke timer)
                   Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: p.surfaceContainer,
-                          borderRadius: p.borderRadius(999),
-                          border: p.isAnime
-                              ? Border.all(
-                                  color: RhythmPalette.evaOrange,
-                                  width: 1.5,
-                                )
-                              : p.cardBorder,
-                          boxShadow: p.cardShadow,
+                      AnimatedCrossFade(
+                        duration: const Duration(milliseconds: 300),
+                        sizeCurve: Curves.easeOutCubic,
+                        crossFadeState: isFocusedRun
+                            ? CrossFadeState.showSecond
+                            : CrossFadeState.showFirst,
+                        firstChild: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: p.surfaceContainer,
+                            borderRadius: p.borderRadius(999),
+                            border: p.isAnime
+                                ? Border.all(
+                                    color: RhythmPalette.evaOrange,
+                                    width: 1.5,
+                                  )
+                                : p.cardBorder,
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              _ModeTabButton(
+                                label: 'Focus (${pomodoro.focusMinutes}m)',
+                                selected: pomodoro.phase == PomodoroPhase.focus,
+                                palette: p,
+                                onTap: () =>
+                                    notifier.selectPhase(PomodoroPhase.focus),
+                              ),
+                              _ModeTabButton(
+                                label: 'Short Break',
+                                selected:
+                                    pomodoro.phase == PomodoroPhase.shortBreak,
+                                palette: p,
+                                onTap: () => notifier
+                                    .selectPhase(PomodoroPhase.shortBreak),
+                              ),
+                              _ModeTabButton(
+                                label: 'Long Break',
+                                selected:
+                                    pomodoro.phase == PomodoroPhase.longBreak,
+                                palette: p,
+                                onTap: () => notifier
+                                    .selectPhase(PomodoroPhase.longBreak),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Row(
-                          children: [
-                            _ModeTabButton(
-                              label: 'Focus (${pomodoro.focusMinutes}m)',
-                              selected: pomodoro.phase == PomodoroPhase.focus,
-                              palette: p,
-                              onTap: () =>
-                                  notifier.selectPhase(PomodoroPhase.focus),
-                            ),
-                            _ModeTabButton(
-                              label: 'Short Break',
-                              selected:
-                                  pomodoro.phase == PomodoroPhase.shortBreak,
-                              palette: p,
-                              onTap: () => notifier
-                                  .selectPhase(PomodoroPhase.shortBreak),
-                            ),
-                            _ModeTabButton(
-                              label: 'Long Break',
-                              selected:
-                                  pomodoro.phase == PomodoroPhase.longBreak,
-                              palette: p,
-                              onTap: () =>
-                                  notifier.selectPhase(PomodoroPhase.longBreak),
-                            ),
-                          ],
+                        secondChild: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: p.isAnime
+                                      ? BoxShape.rectangle
+                                      : BoxShape.circle,
+                                  color: p.isAnime
+                                      ? RhythmPalette.evaGreen
+                                      : RhythmPalette.mint,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                p.isAnime
+                                    ? '${pomodoro.phase.label.toUpperCase()} // FOCUS LOCK ACTIVE'
+                                    : '${pomodoro.phase.label} • Focus Mode',
+                                style: TextStyle(
+                                  fontFamily: p.isAnime ? 'monospace' : null,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: p.isAnime ? 0.8 : 0.2,
+                                  color: p.isAnime
+                                      ? RhythmPalette.evaOrange
+                                      : p.onCanvas,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -219,12 +266,17 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          // Badge 1: Apps Locked / SEALED / 封印
+                          // Badge 1: Apps Locked / SEALED / 封印 (aktif selama timer berjalan)
                           if (p.isAnime)
                             EvaParallelogramBox(
                               skew: 6.0,
-                              fillColor: RhythmPalette.evaRedTint,
-                              borderColor: RhythmPalette.evaRed,
+                              fillColor: pomodoro.isRunning
+                                  ? RhythmPalette.evaRedTint
+                                  : RhythmPalette.evaInset,
+                              borderColor: pomodoro.isRunning
+                                  ? RhythmPalette.evaRed
+                                  : RhythmPalette.evaLine,
+                              glow: pomodoro.isRunning,
                               borderWidth: 1.5,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -234,22 +286,28 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    pomodoro.phase == PomodoroPhase.focus
+                                    pomodoro.isRunning
                                         ? Icons.lock_rounded
-                                        : Icons.lock_open_rounded,
+                                        : Icons.shield_outlined,
                                     size: 14,
-                                    color: RhythmPalette.onEvaRedTint,
+                                    color: pomodoro.isRunning
+                                        ? RhythmPalette.onEvaRedTint
+                                        : RhythmPalette.evaMuted,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
-                                    pomodoro.phase == PomodoroPhase.focus
-                                        ? 'SEALED / 封印'
-                                        : 'UNSEALED',
-                                    style: const TextStyle(
+                                    pomodoro.isRunning
+                                        ? (blockedAppCount > 0
+                                            ? 'SEALED ($blockedAppCount) / 封印'
+                                            : 'SEALED / 封印')
+                                        : 'AUTO-SEAL ON START',
+                                    style: TextStyle(
                                       fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: RhythmPalette.onEvaRedTint,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: pomodoro.isRunning
+                                          ? RhythmPalette.onEvaRedTint
+                                          : RhythmPalette.evaMuted,
                                     ),
                                   ),
                                 ],
@@ -262,28 +320,36 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: p.coralTint,
+                                color: pomodoro.isRunning
+                                    ? p.coralTint
+                                    : p.surfaceInset,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    pomodoro.phase == PomodoroPhase.focus
+                                    pomodoro.isRunning
                                         ? Icons.lock_rounded
-                                        : Icons.lock_open_rounded,
+                                        : Icons.shield_outlined,
                                     size: 14,
-                                    color: p.onCoralTint,
+                                    color: pomodoro.isRunning
+                                        ? p.onCoralTint
+                                        : p.textMuted,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
-                                    pomodoro.phase == PomodoroPhase.focus
-                                        ? 'Apps Locked'
-                                        : 'Break Relaxed',
+                                    pomodoro.isRunning
+                                        ? (blockedAppCount > 0
+                                            ? '$blockedAppCount Apps Locked'
+                                            : 'Apps Locked')
+                                        : 'Locks Apps on Start',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: p.onCoralTint,
+                                      color: pomodoro.isRunning
+                                          ? p.onCoralTint
+                                          : p.textMuted,
                                     ),
                                   ),
                                 ],
@@ -692,6 +758,9 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                     progress: pomodoro.progress,
                     timeText: pomodoro.formattedRemaining,
                     isRunning: pomodoro.isRunning,
+                    endTimeMs: pomodoro.endTimeMs,
+                    remainingMillis: pomodoro.remainingMillis,
+                    totalPhaseMillis: pomodoro.totalPhaseSeconds * 1000,
                     palette: p,
                     onAdjustMinutes: notifier.adjustMinutes,
                     onTapTime: () => _showSettingsAndHistorySheet(

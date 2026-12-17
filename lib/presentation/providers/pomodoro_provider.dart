@@ -30,6 +30,7 @@ class PomodoroState {
     this.isRunning = false,
     this.endTimeMs = 0,
     this.remainingSeconds = 25 * 60,
+    this.remainingMillis = 25 * 60 * 1000,
     this.focusMinutes = 25,
     this.shortBreakMinutes = 5,
     this.longBreakMinutes = 15,
@@ -42,6 +43,7 @@ class PomodoroState {
   final bool isRunning;
   final int endTimeMs;
   final int remainingSeconds;
+  final int remainingMillis;
   final int focusMinutes;
   final int shortBreakMinutes;
   final int longBreakMinutes;
@@ -70,13 +72,14 @@ class PomodoroState {
     return '$mins:$secs';
   }
 
-  bool get isStrictBlockActive => isRunning && phase == PomodoroPhase.focus;
+  bool get isStrictBlockActive => isRunning;
 
   PomodoroState copyWith({
     PomodoroPhase? phase,
     bool? isRunning,
     int? endTimeMs,
     int? remainingSeconds,
+    int? remainingMillis,
     int? focusMinutes,
     int? shortBreakMinutes,
     int? longBreakMinutes,
@@ -89,6 +92,7 @@ class PomodoroState {
       isRunning: isRunning ?? this.isRunning,
       endTimeMs: endTimeMs ?? this.endTimeMs,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      remainingMillis: remainingMillis ?? this.remainingMillis,
       focusMinutes: focusMinutes ?? this.focusMinutes,
       shortBreakMinutes: shortBreakMinutes ?? this.shortBreakMinutes,
       longBreakMinutes: longBreakMinutes ?? this.longBreakMinutes,
@@ -104,6 +108,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
   static const String _keyEndAt = 'pomodoro_end_at';
   static const String _keyPhase = 'pomodoro_phase';
   static const String _keyCycles = 'pomodoro_cycles';
+  static const String _keyCyclesDate = 'pomodoro_cycles_date';
   static const String _keyFocusMin = 'pomodoro_focus_min';
   static const String _keyShortBreakMin = 'pomodoro_short_break_min';
   static const String _keyLongBreakMin = 'pomodoro_long_break_min';
@@ -111,6 +116,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
 
   Timer? _ticker;
   bool _handlingCompletion = false;
+  String _loadedCyclesDate = _todayDateKey();
 
   @override
   PomodoroState build() {
@@ -129,11 +135,20 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     final focusMin = (prefs.getInt(_keyFocusMin) ?? 25).clamp(1, 180);
     final shortMin = (prefs.getInt(_keyShortBreakMin) ?? 5).clamp(1, 60);
     final longMin = (prefs.getInt(_keyLongBreakMin) ?? 15).clamp(1, 90);
-    final cycles = prefs.getInt(_keyCycles) ?? 0;
+    final todayKey = _todayDateKey();
+    final savedCyclesDate = prefs.getString(_keyCyclesDate);
+    var cycles = prefs.getInt(_keyCycles) ?? 0;
+    if (savedCyclesDate != todayKey) {
+      cycles = 0;
+      await prefs.setInt(_keyCycles, 0);
+      await prefs.setString(_keyCyclesDate, todayKey);
+    }
+    _loadedCyclesDate = todayKey;
     final phase = PomodoroPhase.fromStorage(prefs.getString(_keyPhase));
     final endAt = prefs.getInt(_keyEndAt) ?? 0;
     final label = prefs.getString(_keyLabel) ?? '';
 
+    final defaultSec = _durationForPhase(phase, focusMin, shortMin, longMin);
     final baseState = PomodoroState(
       phase: phase,
       focusMinutes: focusMin,
@@ -141,17 +156,20 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       longBreakMinutes: longMin,
       completedCycles: cycles,
       sessionLabel: label,
-      remainingSeconds: _durationForPhase(phase, focusMin, shortMin, longMin),
+      remainingSeconds: defaultSec,
+      remainingMillis: defaultSec * 1000,
     );
 
     if (endAt > 0) {
       final nowMs = DateTime.now().millisecondsSinceEpoch;
-      final remainingSec = ((endAt - nowMs) / 1000).ceil();
-      if (remainingSec > 0) {
+      final remainingMs = endAt - nowMs;
+      final remainingSec = (remainingMs / 1000).ceil();
+      if (remainingMs > 0) {
         state = baseState.copyWith(
           isRunning: true,
           endTimeMs: endAt,
           remainingSeconds: remainingSec,
+          remainingMillis: remainingMs,
         );
         _startTicker();
         return;
@@ -161,6 +179,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
           isRunning: false,
           endTimeMs: 0,
           remainingSeconds: 0,
+          remainingMillis: 0,
         );
         await _completeCurrentPhase(
           completedAt: DateTime.fromMillisecondsSinceEpoch(endAt),
@@ -190,9 +209,8 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       final newEndMs = DateTime.now().millisecondsSinceEpoch + nextSec * 1000;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_keyEndAt, newEndMs);
-      if (state.phase == PomodoroPhase.focus) {
-        await prefs.setInt(_keyFocusUntil, newEndMs);
-      }
+      await prefs.setInt(_keyFocusUntil, newEndMs);
+      await ref.read(blockerBridgeProvider).syncBlockerService();
       final canExact =
           await ref.read(blockerBridgeProvider).hasExactAlarmPermission();
       final (notifTitle, notifBody) = _completionCopy(state.phase);
@@ -205,6 +223,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       state = state.copyWith(
         endTimeMs: newEndMs,
         remainingSeconds: nextSec,
+        remainingMillis: nextSec * 1000,
       );
     } else {
       if (state.phase == PomodoroPhase.focus && !state.isRunning) {
@@ -215,7 +234,10 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
           longBreakMinutes: state.longBreakMinutes,
         );
       } else {
-        state = state.copyWith(remainingSeconds: nextSec);
+        state = state.copyWith(
+          remainingSeconds: nextSec,
+          remainingMillis: nextSec * 1000,
+        );
       }
     }
   }
@@ -235,6 +257,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       isRunning: false,
       endTimeMs: 0,
       remainingSeconds: duration,
+      remainingMillis: duration * 1000,
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyPhase, phase.storageValue);
@@ -265,27 +288,31 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       shortBreakMinutes: safeShort,
       longBreakMinutes: safeLong,
       remainingSeconds: nextRemaining,
+      remainingMillis:
+          state.isRunning ? state.remainingMillis : nextRemaining * 1000,
     );
   }
 
   Future<void> start() async {
     if (state.isRunning) return;
+    await _resetCyclesIfNewDay();
 
     final notif = ref.read(notificationServiceProvider);
     await notif.requestPermissionIfNeeded();
 
-    final remaining = state.remainingSeconds > 0
-        ? state.remainingSeconds
-        : state.totalPhaseSeconds;
-    final endAtMs = DateTime.now().millisecondsSinceEpoch + (remaining * 1000);
+    final remainingMs = state.remainingMillis > 0
+        ? state.remainingMillis
+        : (state.remainingSeconds > 0
+            ? state.remainingSeconds * 1000
+            : state.totalPhaseSeconds * 1000);
+    final remaining = (remainingMs / 1000).ceil();
+    final endAtMs = DateTime.now().millisecondsSinceEpoch + remainingMs;
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyPhase, state.phase.storageValue);
     await prefs.setInt(_keyEndAt, endAtMs);
-    await prefs.setInt(
-      _keyFocusUntil,
-      state.phase == PomodoroPhase.focus ? endAtMs : 0,
-    );
+    // Kunci semua aplikasi pada daftar App Blocker selama timer aktif
+    await prefs.setInt(_keyFocusUntil, endAtMs);
     await ref.read(blockerBridgeProvider).syncBlockerService();
 
     final canExact =
@@ -303,6 +330,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       isRunning: true,
       endTimeMs: endAtMs,
       remainingSeconds: remaining,
+      remainingMillis: remainingMs,
     );
     _startTicker();
   }
@@ -311,12 +339,14 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     _ticker?.cancel();
     _ticker = null;
 
+    var remainingMs = state.remainingMillis;
     var remaining = state.remainingSeconds;
     if (state.isRunning && state.endTimeMs > 0) {
-      final diffSec =
-          ((state.endTimeMs - DateTime.now().millisecondsSinceEpoch) / 1000)
-              .ceil();
-      remaining = diffSec.clamp(0, state.totalPhaseSeconds);
+      final maxMs = state.totalPhaseSeconds * 1000;
+      remainingMs =
+          (state.endTimeMs - DateTime.now().millisecondsSinceEpoch)
+              .clamp(0, maxMs);
+      remaining = (remainingMs / 1000).ceil().clamp(0, state.totalPhaseSeconds);
     }
 
     final prefs = await SharedPreferences.getInstance();
@@ -329,6 +359,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       isRunning: false,
       endTimeMs: 0,
       remainingSeconds: remaining,
+      remainingMillis: remainingMs,
     );
   }
 
@@ -336,6 +367,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     await pause();
     state = state.copyWith(
       remainingSeconds: state.totalPhaseSeconds,
+      remainingMillis: state.totalPhaseSeconds * 1000,
     );
   }
 
@@ -364,18 +396,23 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
   }
 
   Future<void> syncFromClock() async {
+    await _resetCyclesIfNewDay();
     if (!state.isRunning || state.endTimeMs <= 0) return;
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final remainingSec = ((state.endTimeMs - nowMs) / 1000).ceil();
+    final remainingMs = state.endTimeMs - nowMs;
+    final remainingSec = (remainingMs / 1000).ceil();
 
-    if (remainingSec <= 0) {
+    if (remainingMs <= 0) {
       await _completeCurrentPhase(
         completedAt: DateTime.fromMillisecondsSinceEpoch(state.endTimeMs),
         showNotification: false,
       );
     } else if (remainingSec != state.remainingSeconds) {
-      state = state.copyWith(remainingSeconds: remainingSec);
+      state = state.copyWith(
+        remainingSeconds: remainingSec,
+        remainingMillis: remainingMs,
+      );
     }
   }
 
@@ -398,7 +435,10 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       _ticker = null;
 
       final finishedPhase = state.phase;
-      var nextCycles = state.completedCycles;
+      final todayKey = _todayDateKey();
+      var nextCycles =
+          _loadedCyclesDate == todayKey ? state.completedCycles : 0;
+      _loadedCyclesDate = todayKey;
       late final PomodoroPhase nextPhase;
 
       if (finishedPhase == PomodoroPhase.focus) {
@@ -422,6 +462,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       await prefs.setInt(_keyEndAt, 0);
       await prefs.setInt(_keyFocusUntil, 0);
       await prefs.setInt(_keyCycles, nextCycles);
+      await prefs.setString(_keyCyclesDate, todayKey);
       await prefs.setString(_keyPhase, nextPhase.storageValue);
       await ref.read(blockerBridgeProvider).syncBlockerService();
 
@@ -433,21 +474,43 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
             );
       }
 
+      final nextDurationSec = _durationForPhase(
+        nextPhase,
+        state.focusMinutes,
+        state.shortBreakMinutes,
+        state.longBreakMinutes,
+      );
       state = state.copyWith(
         phase: nextPhase,
         isRunning: false,
         endTimeMs: 0,
         completedCycles: nextCycles,
-        remainingSeconds: _durationForPhase(
-          nextPhase,
-          state.focusMinutes,
-          state.shortBreakMinutes,
-          state.longBreakMinutes,
-        ),
+        remainingSeconds: nextDurationSec,
+        remainingMillis: nextDurationSec * 1000,
       );
     } finally {
       _handlingCompletion = false;
     }
+  }
+
+  Future<void> _resetCyclesIfNewDay() async {
+    final todayKey = _todayDateKey();
+    if (_loadedCyclesDate == todayKey) return;
+    _loadedCyclesDate = todayKey;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyCycles, 0);
+    await prefs.setString(_keyCyclesDate, todayKey);
+    if (state.completedCycles != 0) {
+      state = state.copyWith(completedCycles: 0);
+    }
+  }
+
+  static String _todayDateKey() {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 
   static int _durationForPhase(
