@@ -137,6 +137,14 @@ class BlockerBridge {
     await _channel.invokeMethod<void>('requestExactAlarmPermission');
   }
 
+  Future<void> setKeepScreenOn(bool enabled) async {
+    try {
+      await _channel.invokeMethod<bool>('setKeepScreenOn', {'enabled': enabled});
+    } catch (_) {
+      // Abaikan jika channel belum tersedia (mis. saat hot restart / test)
+    }
+  }
+
   Future<bool> hasNotificationPermission() async {
     final result =
         await _channel.invokeMethod<bool>('hasNotificationPermission');

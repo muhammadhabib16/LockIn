@@ -171,6 +171,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
           remainingSeconds: remainingSec,
           remainingMillis: remainingMs,
         );
+        _setKeepAwake(true);
         _startTicker();
         return;
       } else {
@@ -332,6 +333,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       remainingSeconds: remaining,
       remainingMillis: remainingMs,
     );
+    _setKeepAwake(true);
     _startTicker();
   }
 
@@ -355,6 +357,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     await ref.read(blockerBridgeProvider).syncBlockerService();
     await ref.read(notificationServiceProvider).cancelPomodoroEnd();
 
+    _setKeepAwake(false);
     state = state.copyWith(
       isRunning: false,
       endTimeMs: 0,
@@ -474,6 +477,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
             );
       }
 
+      _setKeepAwake(false);
       final nextDurationSec = _durationForPhase(
         nextPhase,
         state.focusMinutes,
@@ -491,6 +495,11 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     } finally {
       _handlingCompletion = false;
     }
+  }
+
+  /// Menahan layar tetap menyala selama timer berjalan (hanya efektif saat LockIn di foreground).
+  void _setKeepAwake(bool enabled) {
+    ref.read(blockerBridgeProvider).setKeepScreenOn(enabled);
   }
 
   Future<void> _resetCyclesIfNewDay() async {

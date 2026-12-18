@@ -73,6 +73,17 @@ class MainActivity : FlutterActivity() {
                     requestExactAlarmPermission()
                     result.success(true)
                 }
+                "setKeepScreenOn" -> {
+                    val keepOn = call.argument<Boolean>("enabled") ?: false
+                    runOnUiThread {
+                        if (keepOn) {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+                    result.success(true)
+                }
                 "hasNotificationPermission" -> {
                     result.success(hasNotificationPermission())
                 }
