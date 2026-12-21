@@ -42,6 +42,7 @@ class BackupService {
     'custom_popup_message',
     'show_pinned_tasks_on_popup',
     'schedules_json',
+    'lockin_reminders_settings_json',
     'streak_goals_config_json',
     'app_theme_mode',
     'app_theme_style',

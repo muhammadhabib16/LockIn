@@ -7,6 +7,7 @@ import 'package:lockinapp/core/services/backup_service.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/notes_provider.dart';
+import 'package:lockinapp/presentation/providers/reminder_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/widgets/eva_hud.dart';
@@ -537,6 +538,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
       ref.invalidate(streakProvider);
       ref.invalidate(streakGoalsProvider);
       ref.invalidate(blockerControllerProvider);
+      ref.invalidate(reminderControllerProvider);
       if (mounted) {
         setState(() => _reloadSummary());
         ScaffoldMessenger.of(context).showSnackBar(

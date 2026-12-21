@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lockinapp/core/services/notification_service.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/calendar_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
+import 'package:lockinapp/presentation/providers/reminder_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/blocker_settings_screen.dart';
@@ -46,6 +48,30 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _setupNotifications();
+  }
+
+  Future<void> _setupNotifications() async {
+    await NotificationService.instance.initialize(
+      onNotificationTap: _handleNotificationPayload,
+    );
+    final initialPayload =
+        await NotificationService.instance.getInitialNotificationPayload();
+    if (mounted) {
+      _handleNotificationPayload(initialPayload);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(reminderControllerProvider.notifier).resyncNotifications();
+        }
+      });
+    }
+  }
+
+  void _handleNotificationPayload(String? payload) {
+    if (!mounted) return;
+    if (payload == NotificationService.payloadOpenTimer) {
+      ref.read(mainTabProvider.notifier).setTab(1);
+    }
   }
 
   @override

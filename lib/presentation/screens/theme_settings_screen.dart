@@ -6,6 +6,7 @@ import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/backup_restore_screen.dart';
 import 'package:lockinapp/presentation/screens/home_widgets_screen.dart';
 import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart';
+import 'package:lockinapp/presentation/screens/reminders_screen.dart';
 import 'package:lockinapp/presentation/screens/streak_goals_screen.dart';
 import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
@@ -451,6 +452,21 @@ class ThemeSettingsScreen extends ConsumerWidget {
               const SizedBox(height: 18),
 
               // Quick System & Feature Links
+              _SettingsLinkCard(
+                palette: p,
+                icon: Icons.notifications_active_rounded,
+                iconBg: p.periwinkleTint,
+                iconFg: p.onPeriwinkleTint,
+                title: 'LockIn Reminders & Alerts',
+                subtitle:
+                    'Schedule notifications to remind you when to start focusing',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RemindersScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
               _SettingsLinkCard(
                 palette: p,
                 icon: Icons.shield_rounded,

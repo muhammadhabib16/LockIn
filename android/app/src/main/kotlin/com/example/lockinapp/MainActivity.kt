@@ -91,6 +91,9 @@ class MainActivity : FlutterActivity() {
                     openNotificationSettings()
                     result.success(true)
                 }
+                "getLocalTimezone" -> {
+                    result.success(java.util.TimeZone.getDefault().id)
+                }
                 "isBatteryOptimizationIgnored" -> {
                     result.success(isBatteryOptimizationIgnored())
                 }

@@ -8,12 +8,14 @@ import 'package:lockinapp/presentation/providers/calendar_provider.dart';
 import 'package:lockinapp/presentation/providers/notes_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/pomodoro_provider.dart';
+import 'package:lockinapp/presentation/providers/reminder_provider.dart';
 import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/screens/calendar_screen.dart';
 import 'package:lockinapp/presentation/screens/daily_steps_screen.dart';
 import 'package:lockinapp/presentation/screens/main_shell_screen.dart';
 import 'package:lockinapp/presentation/screens/permission_onboarding_screen.dart';
+import 'package:lockinapp/presentation/screens/reminders_screen.dart';
 import 'package:lockinapp/presentation/screens/screen_time_analytics_screen.dart';
 import 'package:lockinapp/presentation/screens/streak_goals_screen.dart';
 import 'package:lockinapp/presentation/screens/theme_settings_screen.dart';
@@ -58,6 +60,11 @@ class DashboardScreen extends ConsumerWidget {
     final notesAsync = ref.watch(notesProvider);
     final calendarAsync = ref.watch(calendarProvider);
     final pomodoroState = ref.watch(pomodoroProvider);
+    final reminderState = ref.watch(reminderControllerProvider).value;
+    final hasActiveReminders = (reminderState?.enabledReminderCount ?? 0) > 0 ||
+        ((reminderState?.masterEnabled ?? false) &&
+            (reminderState?.dailyStreakNudgeEnabled ?? false));
+    final nextReminder = reminderState?.nextUpcomingReminder;
 
     final now = DateTime.now();
     final dateSubtitle =
@@ -93,6 +100,54 @@ class DashboardScreen extends ConsumerWidget {
                         fontWeight: FontWeight.w700,
                         color: RhythmPalette.onEvaGreenTint,
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const RemindersScreen(),
+                        ),
+                      );
+                    },
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: RhythmPalette.evaCard,
+                            border: Border.all(
+                              color: hasActiveReminders
+                                  ? RhythmPalette.evaGreen
+                                  : RhythmPalette.evaOrange,
+                              width: 1.5,
+                            ),
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Icon(
+                            hasActiveReminders
+                                ? Icons.notifications_active_rounded
+                                : Icons.notifications_outlined,
+                            size: 18,
+                            color: hasActiveReminders
+                                ? RhythmPalette.evaGreen
+                                : RhythmPalette.evaOnCanvas,
+                          ),
+                        ),
+                        if (hasActiveReminders)
+                          Positioned(
+                            right: -2,
+                            top: -2,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              color: RhythmPalette.evaGreen,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -212,6 +267,54 @@ class DashboardScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const RemindersScreen(),
+                          ),
+                        );
+                      },
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: p.surfaceContainer,
+                              shape: BoxShape.circle,
+                              border: p.cardBorder,
+                              boxShadow: p.cardShadow,
+                            ),
+                            child: Icon(
+                              hasActiveReminders
+                                  ? Icons.notifications_active_rounded
+                                  : Icons.notifications_outlined,
+                              size: 20,
+                              color: hasActiveReminders
+                                  ? RhythmPalette.mint
+                                  : p.onCanvas,
+                            ),
+                          ),
+                          if (hasActiveReminders)
+                            Positioned(
+                              right: 2,
+                              top: 2,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: RhythmPalette.mint,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -822,6 +925,80 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+
+          // LockIn Start Reminders Quick Card
+          RhythmCard(
+            palette: p,
+            evaLeftAccent: hasActiveReminders
+                ? RhythmPalette.evaGreen
+                : RhythmPalette.evaOrange,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RemindersScreen(),
+                ),
+              );
+            },
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: hasActiveReminders ? p.mintTint : p.peachTint,
+                    shape: p.isAnime ? BoxShape.rectangle : BoxShape.circle,
+                  ),
+                  child: Icon(
+                    hasActiveReminders
+                        ? Icons.notifications_active_rounded
+                        : Icons.alarm_add_rounded,
+                    size: 18,
+                    color: hasActiveReminders ? p.onMintTint : p.onPeachTint,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'LockIn Reminders',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: p.onCanvas,
+                        ),
+                      ),
+                      Text(
+                        nextReminder != null
+                            ? 'Next: ${nextReminder.reminder.formattedTime} (${nextReminder.reminder.formattedDays})'
+                            : (hasActiveReminders
+                                ? 'Streak Nudge at ${reminderState!.formattedStreakNudgeTime}'
+                                : 'Set daily reminders to start focusing'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: p.isAnime ? 'monospace' : null,
+                          fontSize: 11,
+                          color: p.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: p.textMuted,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
 

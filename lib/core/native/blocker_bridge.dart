@@ -155,6 +155,14 @@ class BlockerBridge {
     await _channel.invokeMethod<void>('openNotificationSettings');
   }
 
+  Future<String?> getLocalTimezone() async {
+    try {
+      return await _channel.invokeMethod<String>('getLocalTimezone');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> isBatteryOptimizationIgnored() async {
     final result =
         await _channel.invokeMethod<bool>('isBatteryOptimizationIgnored');
