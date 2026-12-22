@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lockinapp/core/services/notification_service.dart';
 import 'package:lockinapp/data/models/lockin_reminder_model.dart';
 
 void main() {
@@ -260,6 +261,40 @@ void main() {
       expect(restored.formattedStreakNudgeTime, '21:05');
       expect(restored.reminders.length, 1);
       expect(restored.reminders.first.id, 'morning');
+    });
+
+    test('computeNextStreakNudgeTime skips today when streak is already met', () {
+      final beforeNudge = DateTime(2026, 12, 22, 18, 0);
+      final afterNudge = DateTime(2026, 12, 22, 21, 0);
+
+      expect(
+        NotificationService.computeNextStreakNudgeTime(
+          now: beforeNudge,
+          hour: 20,
+          minute: 30,
+          isTodayStreakMet: false,
+        ),
+        DateTime(2026, 12, 22, 20, 30),
+      );
+      expect(
+        NotificationService.computeNextStreakNudgeTime(
+          now: afterNudge,
+          hour: 20,
+          minute: 30,
+          isTodayStreakMet: false,
+        ),
+        DateTime(2026, 12, 23, 20, 30),
+      );
+      // Skip tonight even when current time is before 20:30
+      expect(
+        NotificationService.computeNextStreakNudgeTime(
+          now: beforeNudge,
+          hour: 20,
+          minute: 30,
+          isTodayStreakMet: true,
+        ),
+        DateTime(2026, 12, 23, 20, 30),
+      );
     });
   });
 }

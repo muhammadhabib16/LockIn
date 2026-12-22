@@ -250,10 +250,28 @@ class NotificationService {
     await _plugin.cancel(id: notifyId);
   }
 
+  static DateTime computeNextStreakNudgeTime({
+    required DateTime now,
+    required int hour,
+    required int minute,
+    required bool isTodayStreakMet,
+  }) {
+    if (isTodayStreakMet) {
+      // Target hari ini sudah tercapai — lewati pengingat malam ini, jadwalkan besok
+      return DateTime(now.year, now.month, now.day + 1, hour, minute);
+    }
+    final todayCandidate = DateTime(now.year, now.month, now.day, hour, minute);
+    if (todayCandidate.isAfter(now)) {
+      return todayCandidate;
+    }
+    return DateTime(now.year, now.month, now.day + 1, hour, minute);
+  }
+
   Future<void> syncAllLockInReminders({
     required ReminderSettingsState settings,
     required List<FocusScheduleModel> focusSchedules,
     required bool allowExact,
+    bool isTodayStreakMet = false,
   }) async {
     await initialize();
 
@@ -402,11 +420,29 @@ class NotificationService {
       }
     }
 
-    // 3. Daily Streak Nudge (ID 96000)
+    // 3. Smart Daily Streak Nudge (ID 96000) — otomatis lewati malam ini jika target hari ini sudah tercapai
     if (settings.dailyStreakNudgeEnabled) {
-      final nextAt = _nextLocalTime(
-        settings.streakNudgeHour,
-        settings.streakNudgeMinute,
+      final nowLocal = tz.TZDateTime.now(tz.local);
+      final targetLocal = computeNextStreakNudgeTime(
+        now: DateTime(
+          nowLocal.year,
+          nowLocal.month,
+          nowLocal.day,
+          nowLocal.hour,
+          nowLocal.minute,
+          nowLocal.second,
+        ),
+        hour: settings.streakNudgeHour,
+        minute: settings.streakNudgeMinute,
+        isTodayStreakMet: isTodayStreakMet,
+      );
+      final nextAt = tz.TZDateTime(
+        tz.local,
+        targetLocal.year,
+        targetLocal.month,
+        targetLocal.day,
+        targetLocal.hour,
+        targetLocal.minute,
       );
       await _scheduleRecurring(
         id: _dailyStreakNudgeId,
@@ -416,7 +452,8 @@ class NotificationService {
         scheduledDate: nextAt,
         details: details,
         scheduleMode: scheduleMode,
-        matchComponents: DateTimeComponents.time,
+        matchComponents:
+            isTodayStreakMet ? null : DateTimeComponents.time,
       );
       newIds.add(_dailyStreakNudgeId);
     }
@@ -457,7 +494,7 @@ class NotificationService {
     required tz.TZDateTime scheduledDate,
     required NotificationDetails details,
     required AndroidScheduleMode scheduleMode,
-    required DateTimeComponents matchComponents,
+    DateTimeComponents? matchComponents,
   }) async {
     try {
       await _plugin.zonedSchedule(

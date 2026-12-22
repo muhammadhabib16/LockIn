@@ -163,6 +163,48 @@ class BlockerBridge {
     }
   }
 
+  Future<void> setAmbienceAudio({
+    required String mode,
+    required double volume,
+  }) async {
+    try {
+      await _channel.invokeMethod<bool>('setAmbienceAudio', {
+        'mode': mode,
+        'volume': volume.clamp(0.0, 1.0),
+      });
+    } catch (_) {
+      // Abaikan jika channel belum tersedia (mis. saat unit test)
+    }
+  }
+
+  Future<void> refreshHomeWidgets() async {
+    try {
+      await _channel.invokeMethod<bool>('refreshHomeWidgets');
+    } catch (_) {
+      // Abaikan jika channel belum tersedia
+    }
+  }
+
+  Future<String?> consumePendingWidgetAction() async {
+    try {
+      return await _channel.invokeMethod<String>('consumePendingWidgetAction');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void setWidgetActionListener(void Function(String action)? onAction) {
+    if (onAction == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onWidgetAction' && call.arguments is String) {
+        onAction(call.arguments as String);
+      }
+    });
+  }
+
   Future<bool> isBatteryOptimizationIgnored() async {
     final result =
         await _channel.invokeMethod<bool>('isBatteryOptimizationIgnored');

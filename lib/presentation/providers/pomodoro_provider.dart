@@ -37,6 +37,7 @@ class PomodoroState {
     this.completedCycles = 0,
     this.sessionLabel = '',
     this.ambience = 'mute',
+    this.ambienceVolume = 0.65,
   });
 
   final PomodoroPhase phase;
@@ -50,6 +51,7 @@ class PomodoroState {
   final int completedCycles;
   final String sessionLabel;
   final String ambience;
+  final double ambienceVolume;
 
   int get totalPhaseSeconds {
     return switch (phase) {
@@ -86,6 +88,7 @@ class PomodoroState {
     int? completedCycles,
     String? sessionLabel,
     String? ambience,
+    double? ambienceVolume,
   }) {
     return PomodoroState(
       phase: phase ?? this.phase,
@@ -99,6 +102,7 @@ class PomodoroState {
       completedCycles: completedCycles ?? this.completedCycles,
       sessionLabel: sessionLabel ?? this.sessionLabel,
       ambience: ambience ?? this.ambience,
+      ambienceVolume: ambienceVolume ?? this.ambienceVolume,
     );
   }
 }
@@ -113,6 +117,8 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
   static const String _keyShortBreakMin = 'pomodoro_short_break_min';
   static const String _keyLongBreakMin = 'pomodoro_long_break_min';
   static const String _keyLabel = 'pomodoro_session_label';
+  static const String _keyAmbience = 'pomodoro_ambience';
+  static const String _keyAmbienceVolume = 'pomodoro_ambience_volume';
 
   Timer? _ticker;
   bool _handlingCompletion = false;
@@ -147,6 +153,9 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     final phase = PomodoroPhase.fromStorage(prefs.getString(_keyPhase));
     final endAt = prefs.getInt(_keyEndAt) ?? 0;
     final label = prefs.getString(_keyLabel) ?? '';
+    final ambience = prefs.getString(_keyAmbience) ?? 'mute';
+    final ambienceVolume =
+        (prefs.getDouble(_keyAmbienceVolume) ?? 0.65).clamp(0.05, 1.0);
 
     final defaultSec = _durationForPhase(phase, focusMin, shortMin, longMin);
     final baseState = PomodoroState(
@@ -156,6 +165,8 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       longBreakMinutes: longMin,
       completedCycles: cycles,
       sessionLabel: label,
+      ambience: ambience,
+      ambienceVolume: ambienceVolume,
       remainingSeconds: defaultSec,
       remainingMillis: defaultSec * 1000,
     );
@@ -172,6 +183,12 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
           remainingMillis: remainingMs,
         );
         _setKeepAwake(true);
+        if (ambience != 'mute') {
+          ref.read(blockerBridgeProvider).setAmbienceAudio(
+                mode: ambience,
+                volume: ambienceVolume,
+              );
+        }
         _startTicker();
         return;
       } else {
@@ -201,6 +218,25 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
 
   void setAmbience(String ambience) {
     state = state.copyWith(ambience: ambience);
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString(_keyAmbience, ambience));
+    ref.read(blockerBridgeProvider).setAmbienceAudio(
+          mode: ambience,
+          volume: state.ambienceVolume,
+        );
+  }
+
+  void setAmbienceVolume(double volume) {
+    final clamped = volume.clamp(0.05, 1.0);
+    state = state.copyWith(ambienceVolume: clamped);
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setDouble(_keyAmbienceVolume, clamped));
+    if (state.ambience != 'mute') {
+      ref.read(blockerBridgeProvider).setAmbienceAudio(
+            mode: state.ambience,
+            volume: clamped,
+          );
+    }
   }
 
   Future<void> adjustMinutes(int deltaMinutes) async {
@@ -292,6 +328,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       remainingMillis:
           state.isRunning ? state.remainingMillis : nextRemaining * 1000,
     );
+    await ref.read(blockerBridgeProvider).refreshHomeWidgets();
   }
 
   Future<void> start() async {
@@ -334,6 +371,12 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       remainingMillis: remainingMs,
     );
     _setKeepAwake(true);
+    if (state.ambience != 'mute') {
+      await ref.read(blockerBridgeProvider).setAmbienceAudio(
+            mode: state.ambience,
+            volume: state.ambienceVolume,
+          );
+    }
     _startTicker();
   }
 
@@ -358,6 +401,10 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     await ref.read(notificationServiceProvider).cancelPomodoroEnd();
 
     _setKeepAwake(false);
+    await ref.read(blockerBridgeProvider).setAmbienceAudio(
+          mode: 'mute',
+          volume: state.ambienceVolume,
+        );
     state = state.copyWith(
       isRunning: false,
       endTimeMs: 0,
@@ -478,6 +525,10 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       }
 
       _setKeepAwake(false);
+      await ref.read(blockerBridgeProvider).setAmbienceAudio(
+            mode: 'mute',
+            volume: state.ambienceVolume,
+          );
       final nextDurationSec = _durationForPhase(
         nextPhase,
         state.focusMinutes,

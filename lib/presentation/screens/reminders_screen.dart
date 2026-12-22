@@ -5,6 +5,7 @@ import 'package:lockinapp/data/models/lockin_reminder_model.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
 import 'package:lockinapp/presentation/providers/reminder_provider.dart';
+import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:lockinapp/presentation/providers/theme_provider.dart';
 import 'package:lockinapp/presentation/widgets/eva_hud.dart';
 
@@ -113,6 +114,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen>
     final controller = ref.read(reminderControllerProvider.notifier);
     final perms = ref.watch(permissionControllerProvider).value;
     final permController = ref.read(permissionControllerProvider.notifier);
+    final todayStreakMet =
+        ref.watch(streakProvider).value?.todayStat.isStreakMet ?? false;
     final schedulesCount = ref
             .watch(blockerControllerProvider)
             .value
@@ -853,6 +856,50 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen>
                               ),
                             ),
                           ),
+                          if (todayStreakMet) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.isAnime
+                                    ? RhythmPalette.evaGreenTint
+                                    : p.mintTint,
+                                borderRadius: p.borderRadius(10),
+                                border: p.isAnime
+                                    ? Border.all(color: RhythmPalette.evaGreen)
+                                    : null,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 15,
+                                    color: p.isAnime
+                                        ? RhythmPalette.evaGreen
+                                        : p.onMintTint,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Target hari ini tercapai — pengingat malam dilewati otomatis',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.isAnime
+                                            ? RhythmPalette.onEvaGreenTint
+                                            : p.onMintTint,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ],
                     ),

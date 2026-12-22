@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
 
     companion object {
+        const val EXTRA_WIDGET_ACTION = "extra_widget_action"
         private const val CHANNEL_NAME = "com.bos.productivity/blocker"
         private const val CALENDAR_CHANNEL_NAME = "com.bos.productivity/calendar"
         private const val REQ_CALENDAR_PERMISSIONS = 4201
@@ -34,19 +36,47 @@ class MainActivity : FlutterActivity() {
     private lateinit var calendarHelper: CalendarHelper
     private lateinit var usageAnalyticsHelper: UsageAnalyticsHelper
     private lateinit var stepsHelper: StepsHelper
+    private lateinit var ambiencePlayer: AmbienceAudioPlayer
+    private var blockerChannel: MethodChannel? = null
+    private var pendingWidgetAction: String? = null
     private var pendingCalendarPermissionResult: MethodChannel.Result? = null
     private var pendingActivityPermissionResult: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        captureWidgetAction(intent, notifyLive = false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureWidgetAction(intent, notifyLive = true)
+    }
+
+    private fun captureWidgetAction(intent: Intent?, notifyLive: Boolean) {
+        val action = intent?.getStringExtra(EXTRA_WIDGET_ACTION) ?: return
+        intent.removeExtra(EXTRA_WIDGET_ACTION)
+        pendingWidgetAction = action
+        if (notifyLive) {
+            mainHandler.post {
+                blockerChannel?.invokeMethod("onWidgetAction", action)
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         calendarHelper = CalendarHelper(this)
         usageAnalyticsHelper = UsageAnalyticsHelper(this)
         stepsHelper = StepsHelper(this)
+        ambiencePlayer = AmbienceAudioPlayer()
 
-        MethodChannel(
+        val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             CHANNEL_NAME
-        ).setMethodCallHandler { call, result ->
+        )
+        blockerChannel = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasOverlayPermission" -> {
                     result.success(hasOverlayPermission())
@@ -93,6 +123,24 @@ class MainActivity : FlutterActivity() {
                 }
                 "getLocalTimezone" -> {
                     result.success(java.util.TimeZone.getDefault().id)
+                }
+                "setAmbienceAudio" -> {
+                    val mode = call.argument<String>("mode") ?: "mute"
+                    val volume = (call.argument<Number>("volume"))?.toFloat() ?: 0.65f
+                    if (::ambiencePlayer.isInitialized) {
+                        ambiencePlayer.setAmbience(mode, volume)
+                    }
+                    result.success(true)
+                }
+                "refreshHomeWidgets" -> {
+                    LockInStreakWidgetProvider.requestUpdate(this)
+                    LockInTasksWidgetProvider.requestUpdate(this)
+                    result.success(true)
+                }
+                "consumePendingWidgetAction" -> {
+                    val action = pendingWidgetAction
+                    pendingWidgetAction = null
+                    result.success(action)
                 }
                 "isBatteryOptimizationIgnored" -> {
                     result.success(isBatteryOptimizationIgnored())
@@ -306,9 +354,15 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         AppBlockerService.syncServiceState(this)
+        LockInStreakWidgetProvider.requestUpdate(this)
+        LockInTasksWidgetProvider.requestUpdate(this)
     }
 
     override fun onDestroy() {
+        if (::ambiencePlayer.isInitialized) {
+            ambiencePlayer.release()
+        }
+        blockerChannel = null
         backgroundExecutor.shutdown()
         super.onDestroy()
     }

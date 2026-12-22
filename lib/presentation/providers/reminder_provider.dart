@@ -5,8 +5,10 @@ import 'package:lockinapp/core/native/blocker_bridge.dart';
 import 'package:lockinapp/core/services/notification_service.dart';
 import 'package:lockinapp/data/models/lockin_reminder_model.dart';
 import 'package:lockinapp/data/models/schedule_model.dart';
+import 'package:lockinapp/data/repositories/streak_repository.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
 import 'package:lockinapp/presentation/providers/permission_provider.dart';
+import 'package:lockinapp/presentation/providers/streak_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ReminderPrefsKeys {
@@ -25,6 +27,13 @@ class ReminderController extends AsyncNotifier<ReminderSettingsState> {
           jsonEncode(prevScheds?.map((s) => s.toJson()).toList()) !=
               jsonEncode(nextScheds.map((s) => s.toJson()).toList())) {
         resyncNotifications(schedulesOverride: nextScheds);
+      }
+    });
+    ref.listen(streakProvider, (previous, next) {
+      final prevMet = previous?.value?.todayStat.isStreakMet;
+      final nextMet = next.value?.todayStat.isStreakMet;
+      if (nextMet != null && nextMet != prevMet) {
+        resyncNotifications(isTodayStreakMetOverride: nextMet);
       }
     });
     return _loadFromPrefs();
@@ -153,18 +162,35 @@ class ReminderController extends AsyncNotifier<ReminderSettingsState> {
   Future<void> resyncNotifications({
     ReminderSettingsState? settingsOverride,
     List<FocusScheduleModel>? schedulesOverride,
+    bool? isTodayStreakMetOverride,
   }) async {
     final settings = settingsOverride ?? state.value ?? await _loadFromPrefs();
     final schedules =
         schedulesOverride ?? await _loadSchedules(fallbackFromProvider: true);
     final canExact =
         await ref.read(blockerBridgeProvider).hasExactAlarmPermission();
+    final isTodayStreakMet =
+        isTodayStreakMetOverride ?? await _resolveTodayStreakMet();
 
     await ref.read(notificationServiceProvider).syncAllLockInReminders(
           settings: settings,
           focusSchedules: schedules,
           allowExact: canExact,
+          isTodayStreakMet: isTodayStreakMet,
         );
+  }
+
+  Future<bool> _resolveTodayStreakMet() async {
+    final live = ref.read(streakProvider).value;
+    if (live != null) {
+      return live.todayStat.isStreakMet;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final savedDate = prefs.getString(StreakRepository.widgetTodayDateKey);
+    if (savedDate == StreakRepository.formatDateKey(DateTime.now())) {
+      return prefs.getBool(StreakRepository.widgetTodayStreakMetKey) ?? false;
+    }
+    return false;
   }
 
   Future<List<FocusScheduleModel>> _loadSchedules({

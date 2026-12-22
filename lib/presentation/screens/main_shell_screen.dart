@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lockinapp/core/native/blocker_bridge.dart';
 import 'package:lockinapp/core/services/notification_service.dart';
 import 'package:lockinapp/core/theme/app_theme.dart';
 import 'package:lockinapp/presentation/providers/blocker_provider.dart';
@@ -49,6 +50,43 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _setupNotifications();
+    _setupWidgetDeepLinks();
+  }
+
+  void _setupWidgetDeepLinks() {
+    ref.read(blockerBridgeProvider).setWidgetActionListener(_handleWidgetAction);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _checkPendingWidgetAction();
+      }
+    });
+  }
+
+  Future<void> _checkPendingWidgetAction() async {
+    final action =
+        await ref.read(blockerBridgeProvider).consumePendingWidgetAction();
+    if (action != null && mounted) {
+      _handleWidgetAction(action);
+    }
+  }
+
+  void _handleWidgetAction(String action) {
+    if (!mounted) return;
+    switch (action) {
+      case 'start_focus':
+        ref.read(mainTabProvider.notifier).setTab(1);
+        final pomodoro = ref.read(pomodoroProvider);
+        if (!pomodoro.isRunning) {
+          ref.read(pomodoroProvider.notifier).start();
+        }
+        break;
+      case 'open_timer':
+        ref.read(mainTabProvider.notifier).setTab(1);
+        break;
+      case 'open_notes':
+        ref.read(mainTabProvider.notifier).setTab(2);
+        break;
+    }
   }
 
   Future<void> _setupNotifications() async {
@@ -76,6 +114,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
 
   @override
   void dispose() {
+    ref.read(blockerBridgeProvider).setWidgetActionListener(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -88,6 +127,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       ref.read(pomodoroProvider.notifier).syncFromClock();
       ref.read(streakProvider.notifier).refresh();
       ref.read(calendarProvider.notifier).refresh();
+      _checkPendingWidgetAction();
     }
   }
 

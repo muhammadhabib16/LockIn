@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lockinapp/core/native/blocker_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppThemeStyle {
@@ -135,6 +136,7 @@ class ThemeNotifier extends Notifier<AppThemeState> {
     state = state.copyWith(themeMode: mode);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(keyThemeMode, _serializeThemeMode(mode));
+    await const BlockerBridge().refreshHomeWidgets();
   }
 
   Future<void> setThemeStyle(AppThemeStyle style) async {
@@ -145,6 +147,7 @@ class ThemeNotifier extends Notifier<AppThemeState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(keyThemeStyle, style.storageValue);
     await prefs.setString(keyAccentPreset, nextAccent.storageValue);
+    await const BlockerBridge().refreshHomeWidgets();
   }
 
   Future<void> setAccent(AppAccentPreset accent) async {

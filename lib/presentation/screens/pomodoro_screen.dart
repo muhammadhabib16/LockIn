@@ -888,6 +888,65 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                             ],
                           ],
                         ),
+                        if (pomodoro.ambience != 'mute') ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.volume_down_rounded,
+                                size: 17,
+                                color: p.isAnime
+                                    ? RhythmPalette.evaOrange
+                                    : RhythmPalette.mint,
+                              ),
+                              Expanded(
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 4,
+                                    thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 7,
+                                    ),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 14,
+                                    ),
+                                    activeTrackColor: p.isAnime
+                                        ? RhythmPalette.evaOrange
+                                        : RhythmPalette.mint,
+                                    inactiveTrackColor: p.surfaceInset,
+                                    thumbColor: p.isAnime
+                                        ? RhythmPalette.evaOrange
+                                        : RhythmPalette.mint,
+                                  ),
+                                  child: Slider(
+                                    value: pomodoro.ambienceVolume
+                                        .clamp(0.05, 1.0),
+                                    min: 0.05,
+                                    max: 1.0,
+                                    onChanged: notifier.setAmbienceVolume,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 36,
+                                child: Text(
+                                  '${(pomodoro.ambienceVolume * 100).round()}%',
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.isAnime
+                                        ? RhythmPalette.onEvaOrangeTint
+                                        : p.textMuted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -146,6 +146,7 @@ class BlockerController extends AsyncNotifier<BlockerConfig> {
     await prefs.setBool(BlockerPrefsKeys.isBlockerActive, value);
     state = AsyncData(current.copyWith(isBlockerActive: value));
     await ref.read(blockerBridgeProvider).syncBlockerService();
+    await ref.read(blockerBridgeProvider).refreshHomeWidgets();
   }
 
   Future<void> toggleBlockedPackage(String packageName) async {

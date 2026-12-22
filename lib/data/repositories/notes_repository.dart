@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:lockinapp/core/database/database_helper.dart';
+import 'package:lockinapp/core/native/blocker_bridge.dart';
 import 'package:lockinapp/data/models/category_model.dart';
 import 'package:lockinapp/data/models/daily_stat_model.dart';
 import 'package:lockinapp/data/models/note_model.dart';
@@ -435,6 +436,7 @@ class NotesRepository {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(pinnedTasksPrefsKey, jsonEncode(titles));
+    await const BlockerBridge().refreshHomeWidgets();
   }
 
   Future<void> _recordTaskCompletionDelta(int delta) async {

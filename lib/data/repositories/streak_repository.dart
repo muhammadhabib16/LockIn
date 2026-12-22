@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:lockinapp/core/database/database_helper.dart';
+import 'package:lockinapp/core/native/blocker_bridge.dart';
 import 'package:lockinapp/data/models/daily_stat_model.dart';
 import 'package:lockinapp/data/models/focus_session_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,10 @@ class StreakRepository {
   StreakRepository(this._dbHelper);
 
   static const String goalsPrefsKey = 'streak_goals_config_json';
+  static const String widgetStreakKey = 'widget_current_streak';
+  static const String widgetTodayFocusKey = 'widget_today_focus_minutes';
+  static const String widgetTodayStreakMetKey = 'widget_today_streak_met';
+  static const String widgetTodayDateKey = 'widget_today_date_key';
 
   final DatabaseHelper _dbHelper;
 
@@ -29,6 +34,8 @@ class StreakRepository {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(goalsPrefsKey, jsonEncode(config.toJson()));
     await _recalculateTodayStreakStatus(config: config);
+    await getStreakSummary();
+    await const BlockerBridge().refreshHomeWidgets();
   }
 
   Future<void> updateTodayWellnessMetrics({
@@ -64,6 +71,8 @@ class StreakRepository {
         'daily_steps': stat.dailySteps,
         'is_streak_met': config.isStreakMetFor(stat) ? 1 : 0,
       });
+      await getStreakSummary();
+      await const BlockerBridge().refreshHomeWidgets();
       return;
     }
 
@@ -88,6 +97,8 @@ class StreakRepository {
       where: 'date_key = ?',
       whereArgs: [dateKey],
     );
+    await getStreakSummary();
+    await const BlockerBridge().refreshHomeWidgets();
   }
 
   Future<void> _recalculateTodayStreakStatus({
@@ -152,6 +163,8 @@ class StreakRepository {
         'daily_steps': 0,
         'is_streak_met': config.isStreakMetFor(stat) ? 1 : 0,
       });
+      await getStreakSummary();
+      await const BlockerBridge().refreshHomeWidgets();
       return;
     }
 
@@ -176,6 +189,8 @@ class StreakRepository {
       where: 'date_key = ?',
       whereArgs: [dateKey],
     );
+    await getStreakSummary();
+    await const BlockerBridge().refreshHomeWidgets();
   }
 
   Future<List<FocusSessionModel>> getRecentFocusSessions({
@@ -253,12 +268,22 @@ class StreakRepository {
       prevDate = parsed;
     }
 
-    return StreakSummary(
+    final summary = StreakSummary(
       currentStreak: currentStreak,
       longestStreak: longestStreak,
       todayStat: todayStat,
       last7Days: last7Days,
     );
+    await syncWidgetSnapshot(summary);
+    return summary;
+  }
+
+  Future<void> syncWidgetSnapshot(StreakSummary summary) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(widgetStreakKey, summary.currentStreak);
+    await prefs.setInt(widgetTodayFocusKey, summary.todayStat.totalFocusMinutes);
+    await prefs.setBool(widgetTodayStreakMetKey, summary.todayStat.isStreakMet);
+    await prefs.setString(widgetTodayDateKey, summary.todayStat.dateKey);
   }
 
   static String formatDateKey(DateTime dt) {
