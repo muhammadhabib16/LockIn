@@ -56,6 +56,8 @@ void main() {
       expect(clampedState.formattedRemaining, '00:00');
       expect(clampedState.ambienceVolume, 0.65);
       expect(clampedState.copyWith(ambienceVolume: 0.4).ambienceVolume, 0.4);
+      expect(clampedState.keepScreenOn, isTrue);
+      expect(clampedState.copyWith(keepScreenOn: false).keepScreenOn, isFalse);
     });
   });
 

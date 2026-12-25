@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
     private var pendingWidgetAction: String? = null
     private var pendingCalendarPermissionResult: MethodChannel.Result? = null
     private var pendingActivityPermissionResult: MethodChannel.Result? = null
+    private var keepScreenOnOverride: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,13 +106,8 @@ class MainActivity : FlutterActivity() {
                 }
                 "setKeepScreenOn" -> {
                     val keepOn = call.argument<Boolean>("enabled") ?: false
-                    runOnUiThread {
-                        if (keepOn) {
-                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                        } else {
-                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                        }
-                    }
+                    keepScreenOnOverride = keepOn
+                    applyKeepScreenOn(keepOn)
                     result.success(true)
                 }
                 "hasNotificationPermission" -> {
@@ -353,18 +349,56 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyKeepScreenOn(shouldKeepScreenOnNow())
         AppBlockerService.syncServiceState(this)
         LockInStreakWidgetProvider.requestUpdate(this)
         LockInTasksWidgetProvider.requestUpdate(this)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyKeepScreenOn(shouldKeepScreenOnNow())
+        }
+    }
+
     override fun onDestroy() {
+        applyKeepScreenOn(false)
         if (::ambiencePlayer.isInitialized) {
             ambiencePlayer.release()
         }
         blockerChannel = null
         backgroundExecutor.shutdown()
         super.onDestroy()
+    }
+
+    private fun applyKeepScreenOn(enabled: Boolean) {
+        runOnUiThread {
+            if (enabled) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window.decorView.keepScreenOn = true
+                findViewById<android.view.View>(android.R.id.content)?.keepScreenOn = true
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window.decorView.keepScreenOn = false
+                findViewById<android.view.View>(android.R.id.content)?.keepScreenOn = false
+            }
+        }
+    }
+
+    private fun shouldKeepScreenOnNow(): Boolean {
+        keepScreenOnOverride?.let { return it }
+        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean("flutter.pomodoro_keep_screen_on", true)
+        if (!enabled) return false
+        val raw = prefs.all["flutter.pomodoro_end_at"]
+        val endAtMs = when (raw) {
+            is Long -> raw
+            is Int -> raw.toLong()
+            is String -> raw.toLongOrNull() ?: 0L
+            else -> 0L
+        }
+        return endAtMs > System.currentTimeMillis()
     }
 
     private fun hasOverlayPermission(): Boolean {

@@ -36,6 +36,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
       // Perbarui status izin & upgrade jadwal alarm timer aktif begitu user kembali dari Settings
       ref.read(permissionControllerProvider.notifier).refresh();
       ref.read(pomodoroProvider.notifier).refreshAlarmScheduleIfRunning();
+      ref.read(pomodoroProvider.notifier).refreshKeepAwake();
     }
   }
 
@@ -561,6 +562,98 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                                   ),
                                 ),
                               ),
+                          // Badge 4: Keep Screen On / Stay Awake Toggle Chip
+                          if (p.isAnime)
+                            EvaParallelogramBox(
+                              skew: 6.0,
+                              fillColor: pomodoro.keepScreenOn
+                                  ? RhythmPalette.evaGreenTint
+                                  : RhythmPalette.evaInset,
+                              borderColor: pomodoro.keepScreenOn
+                                  ? RhythmPalette.evaGreen
+                                  : RhythmPalette.evaLine,
+                              glow: pomodoro.keepScreenOn && pomodoro.isRunning,
+                              borderWidth: 1.5,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              onTap: () => notifier
+                                  .setKeepScreenOn(!pomodoro.keepScreenOn),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    pomodoro.keepScreenOn
+                                        ? Icons.visibility_rounded
+                                        : Icons.visibility_off_outlined,
+                                    size: 14,
+                                    color: pomodoro.keepScreenOn
+                                        ? RhythmPalette.onEvaGreenTint
+                                        : RhythmPalette.evaMuted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    pomodoro.keepScreenOn
+                                        ? 'AWAKE ON'
+                                        : 'AWAKE OFF',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: pomodoro.keepScreenOn
+                                          ? RhythmPalette.onEvaGreenTint
+                                          : RhythmPalette.evaMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => notifier
+                                  .setKeepScreenOn(!pomodoro.keepScreenOn),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: pomodoro.keepScreenOn
+                                      ? p.mintTint
+                                      : p.surfaceInset,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      pomodoro.keepScreenOn
+                                          ? Icons.visibility_rounded
+                                          : Icons.visibility_off_outlined,
+                                      size: 14,
+                                      color: pomodoro.keepScreenOn
+                                          ? p.onMintTint
+                                          : p.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      pomodoro.keepScreenOn
+                                          ? 'Stay Awake'
+                                          : 'Auto Sleep',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: pomodoro.keepScreenOn
+                                            ? p.onMintTint
+                                            : p.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           // Compact Tune Icon Pill (opens Customize Timer & History)
                           InkWell(
                             borderRadius: p.borderRadius(999),
@@ -1279,6 +1372,7 @@ class _PomodoroCustomizeSheetState
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final pomodoro = ref.watch(pomodoroProvider);
     final sessionsAsync = ref.watch(recentFocusSessionsProvider);
     final perms = ref.watch(permissionControllerProvider).value;
     final permController = ref.read(permissionControllerProvider.notifier);
@@ -1327,6 +1421,74 @@ class _PomodoroCustomizeSheetState
             ),
             const SizedBox(height: 10),
 
+            // Keep Screen On Toggle Card
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.surfaceInset,
+                borderRadius: p.borderRadius(16),
+                border: p.isAnime
+                    ? Border.all(
+                        color: pomodoro.keepScreenOn
+                            ? RhythmPalette.evaGreen
+                            : RhythmPalette.evaLine,
+                      )
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    pomodoro.keepScreenOn
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: pomodoro.keepScreenOn
+                        ? (p.isAnime
+                            ? RhythmPalette.evaGreen
+                            : RhythmPalette.mint)
+                        : p.textMuted,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.isAnime
+                              ? 'KEEP SCREEN ON // 画面常時点灯'
+                              : 'Keep Screen On',
+                          style: TextStyle(
+                            fontFamily: p.isAnime ? 'monospace' : null,
+                            fontSize: p.isAnime ? 12 : 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: p.onCanvas,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'Layar tetap menyala & tidak mati sendiri saat timer aktif',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: p.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: pomodoro.keepScreenOn,
+                    activeTrackColor: p.isAnime
+                        ? RhythmPalette.evaGreen
+                        : RhythmPalette.mint,
+                    onChanged: (v) => ref
+                        .read(pomodoroProvider.notifier)
+                        .setKeepScreenOn(v),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
             // Timer Alarm & Notification Permission Status Panel
             if (perms != null) ...[
               Container(
@@ -1336,7 +1498,8 @@ class _PomodoroCustomizeSheetState
                   borderRadius: p.borderRadius(16),
                   border: p.isAnime
                       ? Border.all(
-                          color: perms.isTimerAlarmReady
+                          color: perms.isTimerAlarmReady &&
+                                  perms.isBatteryOptimizationIgnored
                               ? RhythmPalette.evaGreen
                               : RhythmPalette.evaOrange,
                         )
@@ -1364,6 +1527,17 @@ class _PomodoroCustomizeSheetState
                           : 'Diperlukan untuk menampilkan notifikasi alarm',
                       isGranted: perms.hasNotification,
                       onAllow: permController.requestTimerNotificationPermission,
+                    ),
+                    const SizedBox(height: 10),
+                    _AlarmPermissionRow(
+                      palette: p,
+                      icon: Icons.battery_saver_rounded,
+                      title: 'Anti-Sleep / Battery Unrestricted',
+                      subtitle: perms.isBatteryOptimizationIgnored
+                          ? 'Aplikasi bebas dari pembatasan tidur baterai'
+                          : 'Mencegah sistem mematikan timer saat idle',
+                      isGranted: perms.isBatteryOptimizationIgnored,
+                      onAllow: permController.requestIgnoreBatteryOptimization,
                     ),
                   ],
                 ),

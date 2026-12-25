@@ -35,8 +35,10 @@ class AppBlockerService : Service() {
     companion object {
         private const val TAG = "LockInBlocker"
         private const val CHANNEL_ID = "lockin_blocker_guard_channel"
+        private const val TIMER_CHANNEL_ID = "lockin_active_timer_channel"
         private const val NOTIFICATION_ID = 4100
         private const val POLL_INTERVAL_MS = 1500L
+        private const val MAX_WAKELOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L
 
         fun hasUsageAccessPermission(context: Context): Boolean {
             val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -57,21 +59,40 @@ class AppBlockerService : Service() {
             return mode == AppOpsManager.MODE_ALLOWED
         }
 
-        fun shouldRun(context: Context): Boolean {
-            if (!hasUsageAccessPermission(context) || !Settings.canDrawOverlays(context)) {
-                return false
-            }
-            val evaluator = ScheduleEvaluator(context)
-            if (evaluator.isBlockerActive()) return true
+        fun hasBlockerPermissions(context: Context): Boolean {
+            return hasUsageAccessPermission(context) && Settings.canDrawOverlays(context)
+        }
+
+        private fun readLongPref(context: Context, key: String): Long {
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val raw = prefs.all["flutter.pomodoro_focus_until"]
-            val pomodoroUntil = when (raw) {
+            val raw = prefs.all[key]
+            return when (raw) {
                 is Long -> raw
                 is Int -> raw.toLong()
                 is String -> raw.toLongOrNull() ?: 0L
                 else -> 0L
             }
-            return pomodoroUntil > System.currentTimeMillis()
+        }
+
+        fun readPomodoroEndAtMs(context: Context): Long {
+            return maxOf(
+                readLongPref(context, "flutter.pomodoro_end_at"),
+                readLongPref(context, "flutter.pomodoro_focus_until")
+            )
+        }
+
+        fun isPomodoroActive(context: Context): Boolean {
+            return readPomodoroEndAtMs(context) > System.currentTimeMillis()
+        }
+
+        fun shouldRun(context: Context): Boolean {
+            if (isPomodoroActive(context)) {
+                return true
+            }
+            if (!hasBlockerPermissions(context)) {
+                return false
+            }
+            return ScheduleEvaluator(context).isBlockerActive()
         }
 
         fun syncServiceState(context: Context) {
@@ -106,6 +127,8 @@ class AppBlockerService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pollRunnable: Runnable? = null
+    private var timerWakeLock: PowerManager.WakeLock? = null
+    private var timerExpiryRunnable: Runnable? = null
 
     private var lastKnownForegroundPkg: String? = null
     private var trackedTargetPackage: String? = null
@@ -128,7 +151,9 @@ class AppBlockerService : Service() {
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     isScreenInteractive = true
-                    startPolling()
+                    if (hasBlockerPermissions(this@AppBlockerService)) {
+                        startPolling()
+                    }
                 }
             }
         }
@@ -144,21 +169,25 @@ class AppBlockerService : Service() {
         isScreenInteractive = powerManager.isInteractive
 
         registerScreenReceiver()
+        syncTimerKeepAlive()
         startForegroundSafe()
-        if (isScreenInteractive) {
+        if (isScreenInteractive && hasBlockerPermissions(this)) {
             startPolling()
         }
-        Log.d(TAG, "AppBlockerService (UsageStats FGS) created")
+        Log.d(TAG, "AppBlockerService (UsageStats + Timer KeepAlive FGS) created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        syncTimerKeepAlive()
         startForegroundSafe()
         if (!shouldRun(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (isScreenInteractive && pollRunnable == null) {
+        if (isScreenInteractive && hasBlockerPermissions(this) && pollRunnable == null) {
             startPolling()
+        } else if (!hasBlockerPermissions(this)) {
+            stopPolling()
         }
         return START_STICKY
     }
@@ -166,6 +195,9 @@ class AppBlockerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        timerExpiryRunnable?.let { mainHandler.removeCallbacks(it) }
+        timerExpiryRunnable = null
+        releaseTimerWakeLock()
         flushDailyUsageIfNeeded()
         stopPolling()
         resetTrackingSession()
@@ -177,8 +209,58 @@ class AppBlockerService : Service() {
         super.onDestroy()
     }
 
+    private fun syncTimerKeepAlive() {
+        timerExpiryRunnable?.let { mainHandler.removeCallbacks(it) }
+        timerExpiryRunnable = null
+
+        val endAtMs = readPomodoroEndAtMs(this)
+        val remainingMs = endAtMs - System.currentTimeMillis()
+        if (remainingMs > 0L) {
+            val timeoutMs = (remainingMs + 15_000L).coerceIn(15_000L, MAX_WAKELOCK_TIMEOUT_MS)
+            try {
+                val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+                val wakeLock = timerWakeLock ?: powerManager.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    "LockIn:FocusTimerKeepAlive"
+                ).apply {
+                    setReferenceCounted(false)
+                    timerWakeLock = this
+                }
+                wakeLock.acquire(timeoutMs)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to acquire timer WakeLock", e)
+            }
+
+            val runnable = Runnable {
+                timerExpiryRunnable = null
+                syncTimerKeepAlive()
+                if (!shouldRun(this@AppBlockerService)) {
+                    stopSelf()
+                } else {
+                    startForegroundSafe()
+                }
+            }
+            timerExpiryRunnable = runnable
+            mainHandler.postDelayed(runnable, remainingMs + 1_500L)
+        } else {
+            releaseTimerWakeLock()
+        }
+    }
+
+    private fun releaseTimerWakeLock() {
+        try {
+            if (timerWakeLock?.isHeld == true) {
+                timerWakeLock?.release()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to release timer WakeLock", e)
+        } finally {
+            timerWakeLock = null
+        }
+    }
+
     private fun startForegroundSafe() {
-        val notification = buildSilentGuardNotification()
+        val notification = buildGuardNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIFICATION_ID,
@@ -190,8 +272,77 @@ class AppBlockerService : Service() {
         }
     }
 
-    private fun buildSilentGuardNotification(): Notification {
+    private fun buildGuardNotification(): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val endAtMs = readPomodoroEndAtMs(this)
+        val isTimerActive = endAtMs > System.currentTimeMillis()
+
+        if (isTimerActive) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val timerChannel = NotificationChannel(
+                    TIMER_CHANNEL_ID,
+                    "LockIn Active Timer",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Menjaga timer fokus LockIn tetap hidup di latar belakang."
+                    setShowBadge(false)
+                    enableLights(false)
+                    enableVibration(false)
+                    setSound(null, null)
+                }
+                manager.createNotificationChannel(timerChannel)
+            }
+
+            val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val phaseRaw = prefs.getString("flutter.pomodoro_phase", "focus")
+            val phaseLabel = when (phaseRaw) {
+                "shortBreak" -> "Istirahat Pendek"
+                "longBreak" -> "Istirahat Panjang"
+                else -> "Sesi Fokus"
+            }
+            val sessionLabel = prefs.getString("flutter.pomodoro_session_label", "")?.trim().orEmpty()
+            val title = if (sessionLabel.isNotEmpty()) {
+                "$phaseLabel • $sessionLabel"
+            } else {
+                "LockIn • $phaseLabel Aktif"
+            }
+            val contentText = if (hasBlockerPermissions(this)) {
+                "Aplikasi terblokir & sesi tetap aktif"
+            } else {
+                "Menjaga timer & sesi fokus tetap hidup"
+            }
+
+            val launchIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(MainActivity.EXTRA_WIDGET_ACTION, "open_timer")
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                this,
+                1,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            return NotificationCompat.Builder(this, TIMER_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(contentText)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setWhen(endAtMs)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .setSilent(true)
+                .setContentIntent(pendingIntent)
+                .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        setChronometerCountDown(true)
+                    }
+                }
+                .build()
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -233,7 +384,7 @@ class AppBlockerService : Service() {
     }
 
     private fun startPolling() {
-        if (pollRunnable != null) return
+        if (!hasBlockerPermissions(this) || pollRunnable != null) return
         val runnable = object : Runnable {
             override fun run() {
                 if (!isScreenInteractive) {
@@ -242,6 +393,10 @@ class AppBlockerService : Service() {
                 }
                 if (!shouldRun(this@AppBlockerService)) {
                     stopSelf()
+                    return
+                }
+                if (!hasBlockerPermissions(this@AppBlockerService)) {
+                    pollRunnable = null
                     return
                 }
 

@@ -38,6 +38,7 @@ class PomodoroState {
     this.sessionLabel = '',
     this.ambience = 'mute',
     this.ambienceVolume = 0.65,
+    this.keepScreenOn = true,
   });
 
   final PomodoroPhase phase;
@@ -52,6 +53,7 @@ class PomodoroState {
   final String sessionLabel;
   final String ambience;
   final double ambienceVolume;
+  final bool keepScreenOn;
 
   int get totalPhaseSeconds {
     return switch (phase) {
@@ -89,6 +91,7 @@ class PomodoroState {
     String? sessionLabel,
     String? ambience,
     double? ambienceVolume,
+    bool? keepScreenOn,
   }) {
     return PomodoroState(
       phase: phase ?? this.phase,
@@ -103,6 +106,7 @@ class PomodoroState {
       sessionLabel: sessionLabel ?? this.sessionLabel,
       ambience: ambience ?? this.ambience,
       ambienceVolume: ambienceVolume ?? this.ambienceVolume,
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
     );
   }
 }
@@ -119,6 +123,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
   static const String _keyLabel = 'pomodoro_session_label';
   static const String _keyAmbience = 'pomodoro_ambience';
   static const String _keyAmbienceVolume = 'pomodoro_ambience_volume';
+  static const String _keyKeepScreenOn = 'pomodoro_keep_screen_on';
 
   Timer? _ticker;
   bool _handlingCompletion = false;
@@ -156,6 +161,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     final ambience = prefs.getString(_keyAmbience) ?? 'mute';
     final ambienceVolume =
         (prefs.getDouble(_keyAmbienceVolume) ?? 0.65).clamp(0.05, 1.0);
+    final keepScreenOn = prefs.getBool(_keyKeepScreenOn) ?? true;
 
     final defaultSec = _durationForPhase(phase, focusMin, shortMin, longMin);
     final baseState = PomodoroState(
@@ -167,6 +173,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       sessionLabel: label,
       ambience: ambience,
       ambienceVolume: ambienceVolume,
+      keepScreenOn: keepScreenOn,
       remainingSeconds: defaultSec,
       remainingMillis: defaultSec * 1000,
     );
@@ -182,7 +189,8 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
           remainingSeconds: remainingSec,
           remainingMillis: remainingMs,
         );
-        _setKeepAwake(true);
+        _syncKeepAwake(isRunning: true, keepScreenOn: keepScreenOn);
+        await ref.read(blockerBridgeProvider).syncBlockerService();
         if (ambience != 'mute') {
           ref.read(blockerBridgeProvider).setAmbienceAudio(
                 mode: ambience,
@@ -237,6 +245,18 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
             volume: clamped,
           );
     }
+  }
+
+  Future<void> setKeepScreenOn(bool enabled) async {
+    state = state.copyWith(keepScreenOn: enabled);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyKeepScreenOn, enabled);
+    _syncKeepAwake(isRunning: state.isRunning, keepScreenOn: enabled);
+    await ref.read(blockerBridgeProvider).syncBlockerService();
+  }
+
+  void refreshKeepAwake() {
+    _syncKeepAwake(isRunning: state.isRunning, keepScreenOn: state.keepScreenOn);
   }
 
   Future<void> adjustMinutes(int deltaMinutes) async {
@@ -370,7 +390,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
       remainingSeconds: remaining,
       remainingMillis: remainingMs,
     );
-    _setKeepAwake(true);
+    _syncKeepAwake(isRunning: true, keepScreenOn: state.keepScreenOn);
     if (state.ambience != 'mute') {
       await ref.read(blockerBridgeProvider).setAmbienceAudio(
             mode: state.ambience,
@@ -400,7 +420,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     await ref.read(blockerBridgeProvider).syncBlockerService();
     await ref.read(notificationServiceProvider).cancelPomodoroEnd();
 
-    _setKeepAwake(false);
+    _syncKeepAwake(isRunning: false, keepScreenOn: state.keepScreenOn);
     await ref.read(blockerBridgeProvider).setAmbienceAudio(
           mode: 'mute',
           volume: state.ambienceVolume,
@@ -524,7 +544,7 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
             );
       }
 
-      _setKeepAwake(false);
+      _syncKeepAwake(isRunning: false, keepScreenOn: state.keepScreenOn);
       await ref.read(blockerBridgeProvider).setAmbienceAudio(
             mode: 'mute',
             volume: state.ambienceVolume,
@@ -548,9 +568,12 @@ class PomodoroNotifier extends Notifier<PomodoroState> {
     }
   }
 
-  /// Menahan layar tetap menyala selama timer berjalan (hanya efektif saat LockIn di foreground).
-  void _setKeepAwake(bool enabled) {
-    ref.read(blockerBridgeProvider).setKeepScreenOn(enabled);
+  /// Menahan layar tetap menyala selama timer berjalan & preferensi aktif.
+  void _syncKeepAwake({
+    required bool isRunning,
+    required bool keepScreenOn,
+  }) {
+    ref.read(blockerBridgeProvider).setKeepScreenOn(isRunning && keepScreenOn);
   }
 
   Future<void> _resetCyclesIfNewDay() async {

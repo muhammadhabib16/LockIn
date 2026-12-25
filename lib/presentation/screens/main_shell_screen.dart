@@ -125,6 +125,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       ref.read(permissionControllerProvider.notifier).refresh();
       ref.read(blockerControllerProvider.notifier).refresh();
       ref.read(pomodoroProvider.notifier).syncFromClock();
+      ref.read(pomodoroProvider.notifier).refreshKeepAwake();
       ref.read(streakProvider.notifier).refresh();
       ref.read(calendarProvider.notifier).refresh();
       _checkPendingWidgetAction();

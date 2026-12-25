@@ -43,6 +43,7 @@ class BackupService {
     'show_pinned_tasks_on_popup',
     'schedules_json',
     'lockin_reminders_settings_json',
+    'pomodoro_keep_screen_on',
     'streak_goals_config_json',
     'app_theme_mode',
     'app_theme_style',
